@@ -2,13 +2,18 @@
 
 [![Tests](https://github.com/gscode1/gsnote/actions/workflows/test.yml/badge.svg)](https://github.com/gscode1/gsnote/actions/workflows/test.yml)
 
-A self-hosted personal notes memory that any coding agent can use over MCP (there is also an HTTP API and a CLI). You tell your agent to remember something; later you or any other agent can search for it. It is for people who want their own agent memory without handing notes to a third party.
+Self-hosted memory for you and your coding agents, over MCP (there is also an HTTP API and a CLI). It runs in two roles, each its own instance:
+
+- **Personal notes:** you tell any agent to remember something; later you or any other agent can search for it.
+- **Agent memory:** coding agents save project decisions, conventions and gotchas on their own, one space per git repository, and every agent on every host gets them at the start of a session.
+
+It is for people who want their own memory without handing it to a third party.
 
 - **No LLM, no keys.** Embeddings run locally (fastembed, `bge-large` by default). The only secret is your own `API_TOKEN`.
 - **One SQLite file.** [sqlite-vec](https://github.com/asg017/sqlite-vec) for vectors, FTS5 for keywords, fused with Reciprocal Rank Fusion. Easy to back up and export.
 - **Time-aware search.** `since` / `until` filters (whole days in your `TIMEZONE`) let the calling agent answer "what did I note last week?".
 - **Spaces.** Notes belong to a space (`work`, `personal`, a project name) and have a free-form category.
-- **Agent memory.** A second instance (`GSNOTE_PROFILE=agent`) gives coding agents shared project memory: one space per git repository, filled by the agents themselves, with [hooks](#agent-hooks) for Claude Code, Codex, Antigravity CLI and pi.
+- **Agent hooks.** With `GSNOTE_PROFILE=agent`, [hooks](#agent-hooks) for Claude Code, Codex, Antigravity CLI, pi and opencode pin the project space, load recent memories at session start and remind agents to save after a commit. `save_memory` points out near-duplicates.
 
 Apache-2.0.
 
