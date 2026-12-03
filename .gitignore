@@ -8,8 +8,11 @@ __pycache__/
 k8s/secret.yaml
 .pytest_cache/
 .pi/
-.claude/
-.agents/
+# Agent dirs: only shared skills are committed (settings.local.json, worktrees, tool state stay out)
+.claude/*
+!.claude/skills/
+.agents/*
+!.agents/skills/
 docs/
 AGENTS.md
 k8s/
