@@ -1,9 +1,9 @@
-// opencode plugin: agent-memory hooks for gsnote (GSNOTE_PROFILE=agent).
+// opencode 2.x plugin: agent-memory hooks for gsnote (GSNOTE_PROFILE=agent).
 // A thin adapter over `gsnote hook <event>` (app/hooks.py) so opencode and Claude Code share one
-// implementation: opencode events are translated to the hook JSON and the replies back to opencode.
+// implementation: opencode hooks are translated to the hook JSON and the replies back to opencode.
 // Install: copy or symlink to ~/.config/opencode/plugins/gsnote-memory.ts (see README "Agent hooks").
 import { spawn } from "node:child_process";
-import type { Plugin } from "@opencode-ai/plugin";
+import { Plugin } from "@opencode/plugin";
 
 const TIMEOUT_MS = 10_000;
 
@@ -28,64 +28,67 @@ function hook(event: string, payload: object): Promise<any> {
 	});
 }
 
-export const GsnoteMemory: Plugin = async ({ client, directory }) => {
-	const context = new Map<string, Promise<string | undefined>>(); // session-start text per session
-	const reminded = new Set<string>(); // the last run was our reminder: don't remind again (stop_hook_active)
-	const subagents = new Set<string>(); // child sessions (task tool) get no hooks, like Claude Code subagents
+export default Plugin.define({
+	id: "gsnote-memory",
+	async setup(ctx) {
+		type Info = { cwd: string; subagent: boolean };
+		const sessions = new Map<string, Promise<Info | null>>();
+		const context = new Map<string, Promise<string | undefined>>(); // session-start text per session
+		const reminded = new Set<string>(); // the last run was our reminder: don't remind again (stop_hook_active)
 
-	const sessionStart = (sessionID: string) => {
-		if (!context.has(sessionID)) {
-			context.set(sessionID, hook("session-start", { cwd: directory, session_id: sessionID })
-				.then((reply) => reply?.hookSpecificOutput?.additionalContext));
-		}
-		return context.get(sessionID)!;
-	};
+		// A session's own directory (a plugin instance may observe sessions of other locations).
+		// Subagent sessions get no hooks, like Claude Code subagents.
+		const session = (sessionID: string) => {
+			if (!sessions.has(sessionID)) {
+				sessions.set(sessionID, ctx.session.get({ sessionID })
+					.then((s) => ({ cwd: s.location.directory, subagent: s.parentID !== undefined }))
+					.catch(() => null));
+			}
+			return sessions.get(sessionID)!;
+		};
 
-	return {
-		event: async ({ event }) => {
-			try {
-				if (event.type === "session.created") {
-					const info = event.properties.info;
-					if (info.parentID) subagents.add(info.id);
-					else sessionStart(info.id); // start early; the first LLM call awaits it
-				} else if (event.type === "session.idle") {
-					const sessionID = event.properties.sessionID;
-					if (subagents.has(sessionID)) return;
-					const reply = await hook("stop", { cwd: directory, session_id: sessionID, stop_hook_active: reminded.has(sessionID) });
-					if (reply?.decision !== "block") {
-						reminded.delete(sessionID);
-						return;
-					}
-					reminded.add(sessionID);
-					await client.session.promptAsync({
-						path: { id: sessionID },
-						body: { parts: [{ type: "text", text: reply.reason, synthetic: true }] },
-					});
-				}
-			} catch {} // fail open
-		},
+		await ctx.session.hook("context", async (event) => {
+			const s = await session(event.sessionID);
+			if (!s || s.subagent) return;
+			if (!context.has(event.sessionID)) {
+				context.set(event.sessionID, hook("session-start", { cwd: s.cwd, session_id: event.sessionID })
+					.then((reply) => reply?.hookSpecificOutput?.additionalContext));
+			}
+			const text = await context.get(event.sessionID);
+			if (text) event.system.push({ type: "text", text });
+		});
 
-		// System prompt rather than a message part: present on every call and survives compaction.
-		"experimental.chat.system.transform": async (input, output) => {
-			const sessionID = input.sessionID;
-			if (!sessionID || subagents.has(sessionID)) return;
-			const text = await sessionStart(sessionID);
-			if (text) output.system.push(text);
-		},
-
-		// opencode names MCP tools <server>_<tool>; the hook expects Claude Code's mcp__<server>__<tool>
-		// and itself checks that the server is the configured memory server.
-		"tool.execute.before": async (input, output) => {
-			const m = input.tool.match(/^(.+)_((save|search)_memory)$/);
-			if (!m) return;
+		// opencode names MCP tools <server>_<tool> (also inside Code Mode); the hook expects Claude
+		// Code's mcp__<server>__<tool> and itself checks that the server is the memory server.
+		await ctx.tool.hook("execute.before", async (event) => {
+			const m = event.tool.match(/^(.+)_((save|search)_memory)$/);
+			if (!m || typeof event.input !== "object" || event.input === null) return;
+			const s = await session(event.sessionID);
+			if (!s) return;
 			const reply = await hook("pre-tool-use", {
-				cwd: directory,
-				session_id: input.sessionID,
+				cwd: s.cwd,
+				session_id: event.sessionID,
 				tool_name: `mcp__${m[1]}__${m[2]}`,
-				tool_input: output.args,
+				tool_input: event.input,
 			});
 			const space = reply?.hookSpecificOutput?.updatedInput?.space;
-			if (space) output.args.space = space; // in place: opencode passes this same object to the tool
-		},
-	};
-};
+			if (space) event.input = { ...event.input, space };
+		});
+
+		// Runs just before the session goes idle; a synthetic message admitted here runs as one more
+		// turn instead, and the next idle tells the hook it was ours.
+		await ctx.session.hook("experimental.idle", async (event) => {
+			const s = await session(event.sessionID);
+			if (!s || s.subagent) return;
+			const reply = await hook("stop", { cwd: s.cwd, session_id: event.sessionID, stop_hook_active: reminded.has(event.sessionID) });
+			if (reply?.decision !== "block") {
+				reminded.delete(event.sessionID);
+				return;
+			}
+			try {
+				await ctx.session.synthetic({ sessionID: event.sessionID, text: reply.reason });
+				reminded.add(event.sessionID);
+			} catch {} // fail open
+		});
+	},
+});

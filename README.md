@@ -180,15 +180,17 @@ cp integrations/pi/gsnote-memory.ts ~/.pi/agent/extensions/
 
 The `!` header runs a command, so the token stays in `agent.env` and out of `mcp.json`. The extension injects the session-start context with the first prompt, pins the space before `save_memory`/`search_memory`, and adds the stop reminder as one extra turn.
 
-opencode: add both servers to `~/.config/opencode/opencode.json`. `{env:...}` is read from the environment when opencode starts, so export `API_TOKEN` and `GSNOTE_AGENT_TOKEN` (e.g. by sourcing your env files in a shell wrapper) and keep the tokens out of the config:
+opencode (2.x): add both servers to `~/.config/opencode/opencode.json`. `{env:...}` is resolved by opencode's background service from its own environment, so start opencode (and with it the service) from a shell that exports `API_TOKEN` and `GSNOTE_AGENT_TOKEN`, e.g. a wrapper that sources your env files, and keep the tokens out of the config:
 
 ```json
 {
   "mcp": {
-    "gsnote": {"type": "remote", "url": "https://notes.example.com/mcp",
-               "headers": {"Authorization": "Bearer {env:API_TOKEN}"}},
-    "memory": {"type": "remote", "url": "https://memory.example.com/mcp",
-               "headers": {"Authorization": "Bearer {env:GSNOTE_AGENT_TOKEN}"}}
+    "servers": {
+      "gsnote": {"type": "remote", "url": "https://notes.example.com/mcp",
+                 "headers": {"Authorization": "Bearer {env:API_TOKEN}"}},
+      "memory": {"type": "remote", "url": "https://memory.example.com/mcp",
+                 "headers": {"Authorization": "Bearer {env:GSNOTE_AGENT_TOKEN}"}}
+    }
   }
 }
 ```
@@ -200,7 +202,7 @@ mkdir -p ~/.config/opencode/plugins
 cp integrations/opencode/gsnote-memory.ts ~/.config/opencode/plugins/
 ```
 
-The plugin adds the session-start context to the system prompt, pins the space before `memory_save_memory`/`memory_search_memory` (opencode names MCP tools `<server>_<tool>`), and when the session goes idle sends the stop reminder as one extra turn. Subagent sessions get no hooks.
+The plugin adds the session-start context to the system prompt, pins the space before `memory_save_memory`/`memory_search_memory` (opencode names MCP tools `<server>_<tool>`, also inside Code Mode), and sends the stop reminder as one extra turn just before the session goes idle. Subagent sessions get no hooks. It uses the opencode 2 plugin API; 1.x does not load it.
 
 ## HTTP API
 
