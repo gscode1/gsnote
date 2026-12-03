@@ -80,7 +80,7 @@ A second instance started with `GSNOTE_PROFILE=agent` serves project memory for 
 
 | Tool | What it does |
 |---|---|
-| `save_memory` | Save a memory (`content`, `space`, optional `category`: `decision`, `convention`, `gotcha`, `todo` or `preference`) |
+| `save_memory` | Save a memory (`content`, `space`, optional `category`: `decision`, `convention`, `gotcha`, `todo` or `preference`). Lists close existing memories as `similar` (see `DUPLICATE_MIN_SIMILARITY`) |
 | `search_memory` | Same as `search_notes` |
 | `list_spaces` | List spaces with note counts |
 | `delete_memory` | Permanently delete a memory by id |
@@ -238,6 +238,7 @@ Environment variables (or `.env`); full list in [`.env.example`](.env.example).
 | `RETRIEVAL_GATE` | `true` | Relevance gate for query searches: return only plausibly relevant notes (at most the limit, possibly none). `false` always returns the top results. A search can skip the gate per call with `broad=true` (MCP `search_notes`, `GET /search`, CLI `--broad`). Listing without a query is never gated |
 | `RETRIEVAL_MIN_SIMILARITY` | auto | Gate: drop notes below this cosine similarity to the query. Auto: `0.45` for `BAAI/bge-*-en-v1.5`, off for other models (their score scales differ, so set it yourself). `0` = off. Higher is stricter |
 | `RETRIEVAL_RELATIVE_GAP` | `0.2` | Gate: drop notes whose similarity is more than this below the best match. `0` = off. Lower is stricter (`0.1` is a good tighter setting for mostly-English notes). The scale depends on the model: `intfloat/multilingual-e5-large` scores cluster between about 0.75 and 0.9, so `0.2` never filters anything there; use about `0.03` |
+| `DUPLICATE_MIN_SIMILARITY` | auto | Agent profile: `save_memory` also returns up to 3 existing memories in the same space at least this similar to the new one (`similar`: id, date, content cut to 160 characters), so the agent can delete a duplicate or superseded one. Auto: `0.85` for `BAAI/bge-*-en-v1.5`, `0.92` for `intfloat/*e5*`, off for other models. `0` = off |
 | `RRF_K` | `60` | RRF constant |
 | `LITESTREAM_ENABLED`, `S3_*` | off | Optional backup, see below |
 

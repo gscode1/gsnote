@@ -18,6 +18,7 @@ from app import capture, mcp_server
 from app.config import get_settings
 from app.db import get_conn
 from app.main import app
+from app.retrieval import similar_notes
 
 
 # --- tool functions -------------------------------------------------------------------------
@@ -280,3 +281,56 @@ def test_mcp_protocol_agent_profile(monkeypatch, server_url):
     assert names == {"save_memory", "search_memory", "list_spaces", "delete_memory"}
     assert not saved.is_error and not found.is_error
     assert [n["content"] for n in found.structured_content["notes"]] == ["Use uv"]
+
+
+# --- similar memories on save ------------------------------------------------------------------
+
+FACT = "The gsnote HTTP API rejects top_k outside 1..50 with HTTP 422."
+
+
+def test_save_memory_lists_similar_in_same_space_only():
+    first = mcp_server.save_memory(FACT, space="proj")
+    assert "similar" not in first  # empty space
+    assert "similar" not in mcp_server.save_memory("Project skills live in .agents/skills.", space="proj")
+    assert "similar" not in mcp_server.save_memory(FACT, space="other")  # other space
+
+    again = mcp_server.save_memory(FACT, space="proj")
+    assert [s["id"] for s in again["similar"]] == [first["id"]]  # never itself
+    assert set(again["similar"][0]) == {"id", "date", "content"}
+
+
+def test_save_memory_similar_is_capped_ordered_and_truncated():
+    long = FACT + " " + "Callers get a clear error instead of a silently unlimited result. " * 4
+    ids = [mcp_server.save_memory(long, space="proj")["id"] for _ in range(4)]
+    out = mcp_server.save_memory(long, space="proj")
+    assert len(out["similar"]) == 3 and set(s["id"] for s in out["similar"]) <= set(ids)
+    content = out["similar"][0]["content"]
+    assert len(content) == mcp_server.SIMILAR_CHARS and content.endswith("…")
+
+
+@pytest.mark.parametrize("env", [{"DUPLICATE_MIN_SIMILARITY": "0"},
+                                 {"EMBEDDING_MODEL": "sentence-transformers/all-MiniLM-L6-v2"}])
+def test_similar_off_by_setting_or_unknown_model(monkeypatch, env):
+    mcp_server.save_memory(FACT, space="proj")
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    get_settings.cache_clear()
+    assert similar_notes_for(FACT) == []
+
+
+def similar_notes_for(content):
+    note_id = get_conn().execute("SELECT id FROM notes WHERE content = ?", (content,)).fetchone()["id"]
+    return similar_notes(note_id, "proj")
+
+
+def test_similar_lookup_failure_still_returns_saved_memory(monkeypatch):
+    def boom(*a, **kw):
+        raise RuntimeError("vec0 down")
+    monkeypatch.setattr(mcp_server, "similar_notes", boom)
+    out = mcp_server.save_memory(FACT, space="proj")
+    assert out["content"] == FACT and "similar" not in out
+
+
+def test_save_note_does_not_list_similar():
+    mcp_server.save_note(FACT, space="proj")
+    assert "similar" not in mcp_server.save_note(FACT, space="proj")
