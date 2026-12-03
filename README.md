@@ -180,6 +180,28 @@ cp integrations/pi/gsnote-memory.ts ~/.pi/agent/extensions/
 
 The `!` header runs a command, so the token stays in `agent.env` and out of `mcp.json`. The extension injects the session-start context with the first prompt, pins the space before `save_memory`/`search_memory`, and adds the stop reminder as one extra turn.
 
+opencode: add both servers to `~/.config/opencode/opencode.json`. `{env:...}` is read from the environment when opencode starts, so export `API_TOKEN` and `GSNOTE_AGENT_TOKEN` (e.g. by sourcing your env files in a shell wrapper) and keep the tokens out of the config:
+
+```json
+{
+  "mcp": {
+    "gsnote": {"type": "remote", "url": "https://notes.example.com/mcp",
+               "headers": {"Authorization": "Bearer {env:API_TOKEN}"}},
+    "memory": {"type": "remote", "url": "https://memory.example.com/mcp",
+               "headers": {"Authorization": "Bearer {env:GSNOTE_AGENT_TOKEN}"}}
+  }
+}
+```
+
+Then install the adapter plugin, which runs the same `gsnote hook` commands:
+
+```bash
+mkdir -p ~/.config/opencode/plugins
+cp integrations/opencode/gsnote-memory.ts ~/.config/opencode/plugins/
+```
+
+The plugin adds the session-start context to the system prompt, pins the space before `memory_save_memory`/`memory_search_memory` (opencode names MCP tools `<server>_<tool>`), and when the session goes idle sends the stop reminder as one extra turn. Subagent sessions get no hooks.
+
 ## HTTP API
 
 All routes except `/health` need `Authorization: Bearer $API_TOKEN`. If `API_TOKEN` is empty they return 503.
