@@ -2,6 +2,7 @@
 
 GSNOTE_PROFILE picks the tool set: notes (save_note, ...) or agent (save_memory, ...). Different names let an
 agent connected to both instances tell personal notes from project memory."""
+import logging
 from datetime import datetime
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
@@ -16,7 +17,9 @@ from pydantic import Field
 from app import capture, spaces
 from app.config import get_settings
 from app.db import EmbeddingConfigMismatch
-from app.retrieval import MAX_TOP_K, search
+from app.retrieval import MAX_TOP_K, search, similar_notes
+
+logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
 Personal notes memory shared across the user's agents.
@@ -50,19 +53,24 @@ Recall (search_memory):
 
 def _present(note: dict) -> dict[str, Any]:
     """Compact note for the caller: always includes the created_at timestamp and local calendar date."""
-    created_at = note["created_at"]
-    try:
-        date = datetime.fromisoformat(created_at).astimezone(ZoneInfo(get_settings().timezone)).date().isoformat()
-    except ValueError:
-        date = created_at[:10]
     return {
         "id": note["id"],
-        "date": date,
-        "created_at": created_at,
+        "date": _local_date(note["created_at"]),
+        "created_at": note["created_at"],
         "space": note["space"],
         "category": note["category"],
         "content": note["content"],
     }
+
+
+def _local_date(created_at: str) -> str:
+    try:
+        return datetime.fromisoformat(created_at).astimezone(ZoneInfo(get_settings().timezone)).date().isoformat()
+    except ValueError:
+        return created_at[:10]
+
+
+SIMILAR_CHARS = 160  # keep the save result small: enough to recognise the memory, not the whole text
 
 
 def save_note(
@@ -91,13 +99,27 @@ def save_memory(
         str, Field(description="decision, convention, gotcha, todo or preference.")
     ] = "decision",
 ) -> dict[str, Any]:
-    """Save one memory for future sessions in this project. Search first to avoid duplicates."""
+    """Save one memory for future sessions in this project. Search first to avoid duplicates.
+    If the result lists `similar`, delete whichever memory is redundant or superseded."""
     try:
         if spaces.normalize_space(space) == spaces.DEFAULT_SPACE:
             raise ValueError('Use the project space from the session context (or "global"), not "default"')
     except ValueError as e:
         raise ToolError(str(e)) from e
-    return _save(content, source="agent", space=space, category=category)
+    out = _save(content, source="agent", space=space, category=category)
+    try:
+        similar = similar_notes(out["id"], out["space"])
+    except Exception:  # the memory is saved; failing here would make the agent retry and duplicate it
+        logger.exception("similar-memory lookup failed")
+        similar = []
+    if similar:
+        out["similar"] = [{"id": n["id"], "date": _local_date(n["created_at"]),
+                           "content": _truncate(n["content"])} for n in similar]
+    return out
+
+
+def _truncate(text: str) -> str:
+    return text if len(text) <= SIMILAR_CHARS else text[:SIMILAR_CHARS - 1].rstrip() + "…"
 
 
 def _save(content: str, *, source: str, space: str, category: str) -> dict[str, Any]:

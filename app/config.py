@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     retrieval_min_similarity: float | None = None
     # Drop results whose similarity is more than this below the best match. 0 disables.
     retrieval_relative_gap: float = 0.2
+    # save_memory lists existing memories in the same space at least this similar (document to
+    # document cosine). None = auto (0.85 for bge-*-en-v1.5, 0.92 for e5, off for other models).
+    # 0 disables.
+    duplicate_min_similarity: float | None = None
 
     # --- backup ---
     litestream_enabled: bool = False

@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from app.capture import normalize_category
 from app.config import get_settings
 from app.db import get_conn, require_vectors_ready
-from app.embeddings import BGE_MIN_SIMILARITY, embed_query, is_bge_v15_en
+from app.embeddings import BGE_MIN_SIMILARITY, embed_query, is_bge_v15_en, is_e5
 from app.spaces import normalize_space
 
 # Compare created_at through SQLite datetime(): it normalizes any ISO-8601 string (with or
@@ -222,6 +222,46 @@ def _min_similarity(settings) -> float:
     if settings.retrieval_min_similarity is not None:
         return settings.retrieval_min_similarity
     return BGE_MIN_SIMILARITY if is_bge_v15_en(settings.embedding_model) else 0.0
+
+
+def _duplicate_min_similarity(settings) -> float:
+    """Document-to-document cosine above which two notes likely state the same fact.
+
+    Calibrated on a few pairs: a reworded duplicate and a superseding fact score ~0.88-0.91 with
+    bge-large-en and ~0.95 with multilingual-e5-large, while related but different facts stay
+    below ~0.72 (bge) and ~0.87 (e5). Unknown models get no default.
+    """
+    if settings.duplicate_min_similarity is not None:
+        return settings.duplicate_min_similarity
+    if is_bge_v15_en(settings.embedding_model):
+        return 0.85
+    return 0.92 if is_e5(settings.embedding_model) else 0.0
+
+
+def similar_notes(note_id: str, space: str, limit: int = 3) -> list[dict]:
+    """Other notes in `space` close to note_id's stored embedding, most similar first.
+
+    Uses the stored vector, so it embeds nothing. Empty when the threshold is off.
+    """
+    threshold = _duplicate_min_similarity(get_settings())
+    if threshold <= 0:
+        return []
+    conn = get_conn()
+    row = conn.execute("SELECT vec_to_json(embedding) AS v FROM note_vectors WHERE note_id = ?",
+                       (note_id,)).fetchone()
+    if row is None:
+        return []
+    vector = json.loads(row["v"])
+    ids = [i for i in _vector_candidates(conn, "", limit + 1, Filters(space=space), vector=vector)
+           if i != note_id]
+    sims = _similarities(conn, ids, vector)
+    close = sorted((i for i in ids if sims.get(i, 0.0) >= threshold), key=lambda i: -sims[i])[:limit]
+    if not close:
+        return []
+    placeholders = ",".join("?" for _ in close)
+    notes = {r["id"]: dict(r) for r in conn.execute(
+        f"SELECT id, content, created_at FROM notes WHERE id IN ({placeholders})", close)}
+    return [notes[i] for i in close if i in notes]
 
 
 def gate_results(
