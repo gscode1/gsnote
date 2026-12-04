@@ -226,6 +226,15 @@ def test_config_files_and_agent_flag(api, no_user_config, capsys):
     assert [c[2]["Authorization"] for c in api] == ["Bearer notes-tok", "Bearer agent-tok"]
 
 
+def test_mcp_headers_reads_agent_token(no_user_config, capsys):
+    assert cli.main(["mcp-headers"]) == 1  # no token yet
+    capsys.readouterr()
+    no_user_config.mkdir()
+    (no_user_config / "agent.env").write_text("GSNOTE_AGENT_TOKEN='agent-tok'\n")
+    assert cli.main(["mcp-headers"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"Authorization": "Bearer agent-tok"}
+
+
 def test_stats(api, monkeypatch, capsys):
     assert run(["stats", "--days", "7", "--space", "work"], monkeypatch) == 0
     key, url, *_ = api[0]

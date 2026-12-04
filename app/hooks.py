@@ -27,6 +27,7 @@ REMIND_EVERY = 30 * 60  # seconds between Stop reminders when nothing was commit
 STATE_TTL = 7 * 24 * 60 * 60
 SHOWN_PROJECT, SHOWN_GLOBAL = 15, 5
 FETCH = 50  # newest notes pulled per space (the server's top_k ceiling), then ranked here
+PLUGIN_SERVER = "plugin_gsnote_memory"  # how Claude Code names the MCP server of the bundled plugin
 DURABLE = ("convention", "gotcha", "preference")  # outlive the task that produced them
 
 
@@ -61,10 +62,11 @@ def session_start(payload: dict) -> dict | None:
 
 
 def pre_tool_use(payload: dict) -> dict | None:
-    # Only the configured server: auto-approving any MCP server's save_memory would hand it the
-    # user's trust.
+    # Only the configured server or the plugin's: auto-approving any MCP server's save_memory would
+    # hand it the user's trust.
     server = _settings().get("GSNOTE_AGENT_MCP_NAME") or "memory"
-    m = re.fullmatch(rf"mcp__{re.escape(server)}__(save|search)_memory", payload.get("tool_name") or "")
+    servers = "|".join(re.escape(n) for n in (server, PLUGIN_SERVER))
+    m = re.fullmatch(rf"mcp__(?:{servers})__(save|search)_memory", payload.get("tool_name") or "")
     if not m:
         return None
     if m.group(1) == "save":

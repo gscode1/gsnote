@@ -227,6 +227,14 @@ def cmd_hook(args) -> None:
     sys.exit(hooks.run(args.event, fmt=args.format))
 
 
+def cmd_mcp_headers(args) -> None:
+    """Auth headers for the Claude Code plugin's MCP server (its `headersHelper`), so the token stays in agent.env."""
+    token = _config(argparse.Namespace(agent=True, url=None, token=None))["token"]
+    if not token:
+        raise CliError("no token: put GSNOTE_AGENT_TOKEN in ~/.config/gsnote/agent.env")
+    print(json.dumps({"Authorization": f"Bearer {token}"}))
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--url", help=f"server URL (env GSNOTE_URL, default {DEFAULT_URL})")
@@ -289,6 +297,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=["claude", "agy"], default="claude",
                    help="hook JSON dialect: claude (Claude Code, Codex) or agy (Antigravity CLI)")
     p.set_defaults(func=cmd_hook)
+
+    p = sub.add_parser("mcp-headers", help="print the agent instance's MCP auth headers as JSON (for Claude Code)")
+    p.set_defaults(func=cmd_mcp_headers)
 
     return parser
 
