@@ -28,7 +28,7 @@ docker compose up -d
 curl localhost:8000/health
 ```
 
-The first start downloads the embedding model (about 1.3 GB). Data lives in the `gsnote-data` volume.
+The first start downloads the embedding model (about 1.3 GB) in the background; `/ready` returns 503 until it is loaded. Data lives in the `gsnote-data` volume.
 
 Without Docker: `uv sync && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`.
 
@@ -212,11 +212,12 @@ The plugin adds the session-start context to the system prompt, pins the space b
 
 ## HTTP API
 
-All routes except `/health` need `Authorization: Bearer $API_TOKEN`. If `API_TOKEN` is empty they return 503.
+All routes except `/health` and `/ready` need `Authorization: Bearer $API_TOKEN`. If `API_TOKEN` is empty they return 503.
 
 | Route | Purpose |
 |---|---|
 | `GET /health` | Liveness (no auth) |
+| `GET /ready` | Readiness (no auth): 200 once the embedding model is loaded, 503 while it loads |
 | `POST /capture` | Save a note: `{content, space?, category?, source?}` |
 | `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k` (1–50), `broad` (`true` skips the relevance gate) |
 | `GET /spaces` | Spaces with counts |
@@ -239,6 +240,7 @@ Environment variables (or `.env`); full list in [`.env.example`](.env.example).
 | `EMBEDDING_PROVIDER` | `local` | `local` (in-process) or `api` (OpenAI-compatible `/embeddings` endpoint) |
 | `EMBEDDING_MODEL` | `BAAI/bge-large-en-v1.5` | Model name. For Polish or other non-English notes use a multilingual model: `intfloat/multilingual-e5-large` (`EMBEDDING_DIM=1024`, prefixes are automatic; set `RETRIEVAL_RELATIVE_GAP=0.03`, its scores are bunched together). Alternatives: `jinaai/jina-embeddings-v3` (1024; CC-BY-NC license, large, slow) and `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` (768; fast, short input limit). Changing the model on a populated database needs `python -m app.reindex` ([details](#changing-the-embedding-model)) |
 | `EMBEDDING_DIM` | `1024` | Must match the model. Changing it on a populated database needs `python -m app.reindex` ([details](#changing-the-embedding-model)) |
+| `EMBEDDING_WARMUP` | `true` | Load the local model in the background at startup, so the first request does not wait for the download. `GET /ready` returns 503 until it is loaded. Ignored for `EMBEDDING_PROVIDER=api` |
 | `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` | empty | For `EMBEDDING_PROVIDER=api` (key optional) |
 | `EMBEDDING_QUERY_PREFIX` | auto | Text prepended to search queries only (so changing it needs no re-embedding). Unset: `Represent this sentence for searching relevant passages: ` for `BAAI/bge-*-en-v1.5`, nothing for other models. `query: ` for `intfloat/*e5*`, nothing for other models. Set it empty to disable |
 | `EMBEDDING_DOCUMENT_PREFIX` | auto | Same, for stored notes only (never queries). Unset: `passage: ` for `intfloat/*e5*`, nothing for other models (bge and jina need none). Set it empty to disable. Changing it on a populated database needs `python -m app.reindex` ([details](#changing-the-embedding-model)) |

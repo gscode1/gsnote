@@ -1,6 +1,7 @@
 import json
 import logging
 import secrets
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
@@ -12,6 +13,7 @@ from starlette.responses import JSONResponse
 from app import stats
 from app.capture import capture_note, delete_note, import_notes
 from app.config import get_settings
+from app import embeddings
 from app.db import EmbeddingConfigMismatch, cursor, get_conn, run_migrations
 from app.mcp_server import new_session_manager
 from app.retrieval import search
@@ -25,6 +27,10 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     run_migrations()
     stats.prune()
+    settings = get_settings()
+    if settings.embedding_provider == "local" and settings.embedding_warmup:
+        # Daemon thread: a ~1 GB first-time download must not block startup or keep shutdown waiting.
+        threading.Thread(target=embeddings.warm_up, name="embedding-warmup", daemon=True).start()
     app.state.mcp_manager = new_session_manager()
     async with app.state.mcp_manager.run():
         yield
@@ -67,6 +73,14 @@ app.add_route("/mcp", MCPEndpoint())
 def health():
     get_conn()  # ensures DB connection is alive
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    # Separate from /health so a slow model download takes the pod out of rotation without killing it.
+    if embeddings.model_ready():
+        return {"status": "ready"}
+    return JSONResponse({"status": "loading"}, status_code=503)
 
 
 class CaptureRequest(BaseModel):

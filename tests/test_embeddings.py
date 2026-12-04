@@ -1,4 +1,6 @@
 """Tests for the api embedding provider (mocked HTTP — no real endpoint)."""
+import time
+
 import pytest
 
 from app import embeddings
@@ -240,3 +242,61 @@ def test_model_loads_once_under_concurrent_first_calls(monkeypatch):
     for t in threads:
         t.join()
     assert len(loads) == 1
+
+
+def test_ready_reports_model_state(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    monkeypatch.setattr(embeddings, "_loaded_model", None)
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "local")
+    get_settings.cache_clear()
+    with TestClient(app) as c:
+        r = c.get("/ready")
+        assert (r.status_code, r.json()) == (503, {"status": "loading"})
+        assert c.get("/health").status_code == 200
+        monkeypatch.setattr(embeddings, "_loaded_model", object())
+        r = c.get("/ready")
+        assert (r.status_code, r.json()) == (200, {"status": "ready"})
+
+
+def test_ready_without_local_model_for_api_provider(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import app
+
+    monkeypatch.setattr(embeddings, "_loaded_model", None)
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "api")
+    get_settings.cache_clear()
+    with TestClient(app) as c:
+        assert c.get("/ready").json() == {"status": "ready"}
+
+
+def test_warm_up_failure_is_logged_not_raised(monkeypatch, caplog):
+    def boom():
+        raise RuntimeError("download failed")
+
+    monkeypatch.setattr(embeddings, "_model", boom)
+    embeddings.warm_up()
+    assert "warm-up failed" in caplog.text
+
+
+def test_lifespan_starts_warm_up_only_for_local_provider(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import app
+
+    calls = []
+    monkeypatch.setattr(embeddings, "warm_up", lambda: calls.append(1))
+    for provider, expected in (("api", 0), ("local", 1)):
+        calls.clear()
+        monkeypatch.setenv("EMBEDDING_PROVIDER", provider)
+        monkeypatch.setenv("EMBEDDING_WARMUP", "true")
+        get_settings.cache_clear()
+        with TestClient(app):
+            pass
+        time.sleep(0.1)
+        assert len(calls) == expected

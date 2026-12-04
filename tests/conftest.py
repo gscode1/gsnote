@@ -6,6 +6,7 @@ import pytest
 
 os.environ.setdefault("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
 os.environ.setdefault("EMBEDDING_DIM", "384")
+os.environ.setdefault("EMBEDDING_WARMUP", "false")  # never load the real model in tests
 os.environ.setdefault("DB_PATH", "./data/test_gsnote.db")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
