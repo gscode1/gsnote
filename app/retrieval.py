@@ -103,31 +103,22 @@ def _vector_candidates(
 ) -> list[str]:
     if vector is None:
         vector = embed_query(query)
-    # ponytail: vec0 applies k before SQL filters, so oversample then filter
-    fetch_k = min(max(n * 20, n), 500) if filters else n
-    rows = conn.execute(
-        """
-        SELECT note_id FROM note_vectors
-        WHERE embedding MATCH ? AND k = ?
-        ORDER BY distance
-        """,
-        (json.dumps(vector), fetch_k),
-    ).fetchall()
-    ids = [r["note_id"] for r in rows]
     if not filters:
-        return ids[:n]
-    if not ids:
-        return []
-    filter_sql, filter_params = filters.sql()
-    placeholders = ",".join("?" for _ in ids)
-    kept = {
-        r["id"]
-        for r in conn.execute(
-            f"SELECT id FROM notes WHERE id IN ({placeholders}){filter_sql}",
-            (*ids, *filter_params),
+        rows = conn.execute(
+            "SELECT note_id FROM note_vectors WHERE embedding MATCH ? AND k = ? ORDER BY distance",
+            (json.dumps(vector), n),
         ).fetchall()
-    }
-    return [i for i in ids if i in kept][:n]
+        return [r["note_id"] for r in rows]
+    # vec0 applies k before any SQL filter, so a small matching set falls outside the global
+    # top-k. Rank only the notes that pass the filter instead (exact; cheap at this scale).
+    # Embeddings are unit length, so cosine order equals the L2 order of the KNN path.
+    filter_sql, filter_params = filters.sql(alias="n")
+    rows = conn.execute(
+        f"SELECT v.note_id FROM note_vectors v JOIN notes n ON n.id = v.note_id WHERE 1=1{filter_sql}"
+        " ORDER BY vec_distance_cosine(v.embedding, ?) LIMIT ?",
+        (*filter_params, json.dumps(vector), n),
+    ).fetchall()
+    return [r["note_id"] for r in rows]
 
 
 def _similarities(conn: sqlite3.Connection, ids: list[str], vector: list[float]) -> dict[str, float]:
