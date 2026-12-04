@@ -353,7 +353,22 @@ wheels = [
 name = "gsnote"
 version = "0.1.0"
 source = { editable = "." }
-dependencies = [
+
+[package.optional-dependencies]
+dev = [
+    { name = "fastapi" },
+    { name = "fastembed" },
+    { name = "httpx" },
+    { name = "mcp" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "pytest" },
+    { name = "python-dotenv" },
+    { name = "sqlite-vec" },
+    { name = "tzdata" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+server = [
     { name = "fastapi" },
     { name = "fastembed" },
     { name = "httpx" },
@@ -366,26 +381,22 @@ dependencies = [
     { name = "uvicorn", extra = ["standard"] },
 ]
 
-[package.optional-dependencies]
-dev = [
-    { name = "pytest" },
-]
-
 [package.metadata]
 requires-dist = [
-    { name = "fastapi", specifier = ">=0.115" },
-    { name = "fastembed", specifier = ">=0.4.2" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "mcp", specifier = ">=2.3.0" },
-    { name = "pydantic", specifier = ">=2.9" },
-    { name = "pydantic-settings", specifier = ">=2.6" },
+    { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.115" },
+    { name = "fastembed", marker = "extra == 'server'", specifier = ">=0.4.2" },
+    { name = "gsnote", extras = ["server"], marker = "extra == 'dev'" },
+    { name = "httpx", marker = "extra == 'server'", specifier = ">=0.27" },
+    { name = "mcp", marker = "extra == 'server'", specifier = ">=2.3.0" },
+    { name = "pydantic", marker = "extra == 'server'", specifier = ">=2.9" },
+    { name = "pydantic-settings", marker = "extra == 'server'", specifier = ">=2.6" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3" },
-    { name = "python-dotenv", specifier = ">=1.0" },
-    { name = "sqlite-vec", specifier = ">=0.1.6" },
-    { name = "tzdata", specifier = ">=2026.6" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
+    { name = "python-dotenv", marker = "extra == 'server'", specifier = ">=1.0" },
+    { name = "sqlite-vec", marker = "extra == 'server'", specifier = ">=0.1.6" },
+    { name = "tzdata", marker = "extra == 'server'", specifier = ">=2026.6" },
+    { name = "uvicorn", extras = ["standard"], marker = "extra == 'server'", specifier = ">=0.32" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["server", "dev"]
 
 [[package]]
 name = "h11"

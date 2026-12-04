@@ -6,7 +6,11 @@ readme = "README.md"
 keywords = ["mcp", "notes", "memory", "sqlite", "sqlite-vec", "hybrid-search", "self-hosted"]
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
-dependencies = [
+dependencies = []
+
+[project.optional-dependencies]
+# Server deps; the base install is the stdlib-only CLI and hooks.
+server = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "pydantic>=2.9",
@@ -18,15 +22,14 @@ dependencies = [
     "mcp>=2.3.0",
     "tzdata>=2026.6",
 ]
+dev = [
+    "gsnote[server]",
+    "pytest>=8.3",
+]
 
 [project.scripts]
 gsnote = "app.cli:main"
 gsnote-reindex = "app.reindex:main"
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.3",
-]
 
 [build-system]
 requires = ["hatchling"]
