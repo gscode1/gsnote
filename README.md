@@ -297,7 +297,7 @@ Single replica (SQLite is single-writer) with a PVC for the DB and the model cac
 
 ## Backup (optional)
 
-Off by default. Set `LITESTREAM_ENABLED=true` plus the `S3_*` variables and restart; [Litestream](https://litestream.io) replicates the DB to S3. On container start with Litestream enabled and no local DB, it restores from the replica. `scripts/test_backup_restore.sh` exercises this against a local replica.
+Off by default. Set `LITESTREAM_ENABLED=true` plus the `S3_*` variables and restart; [Litestream](https://litestream.io) replicates the DB to S3 under `S3_PATH` (default `gsnote`; Compose uses `gsnote` and `gsnote-memory`, so the two instances never share a replica). On container start with Litestream enabled and no local DB, it restores from the replica. `scripts/test_backup_restore.sh` exercises this against a local replica.
 
 ## Upgrading from the bot version
 

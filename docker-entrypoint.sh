@@ -2,6 +2,7 @@
 set -e
 
 DB_PATH="${DB_PATH:-./data/gsnote.db}"
+export S3_PATH="${S3_PATH:-gsnote}"  # replica prefix in the bucket; one per instance
 mkdir -p "$(dirname "$DB_PATH")"
 
 if [ "${LITESTREAM_ENABLED:-false}" = "true" ]; then
