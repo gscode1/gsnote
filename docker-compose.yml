@@ -1,19 +1,51 @@
+# Two instances from one .env: `gsnote` (personal notes, :8000) and `memory` (agent memory, :8001).
+# Ports are bound to localhost on purpose (see SECURITY.md); put a TLS proxy in front for remote access.
+x-gsnote: &gsnote
+  image: ghcr.io/gscode1/gsnote:latest
+  env_file:
+    - .env
+  restart: unless-stopped
+
 services:
   gsnote:
-    build:
-      context: .
-      args:
-        TARGETARCH: ${TARGETARCH:-amd64}
-    image: ghcr.io/gscode1/gsnote:latest
-    env_file:
-      - .env
+    <<: *gsnote
     environment:
+      GSNOTE_PROFILE: notes
+      S3_PATH: gsnote # backup prefix; must differ per instance
+      API_TOKEN: ${NOTES_API_TOKEN:?set NOTES_API_TOKEN in .env (openssl rand -hex 32)}
       DB_PATH: /data/gsnote.db
+      FASTEMBED_CACHE_PATH: /models
     volumes:
       - gsnote-data:/data
+      - gsnote-models:/models
     ports:
-      - "8000:8000"
-    restart: unless-stopped
+      - "127.0.0.1:8000:8000"
+    # `memory` waits for this, so the model is downloaded into the shared volume only once.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30m
+
+  memory:
+    <<: *gsnote
+    environment:
+      GSNOTE_PROFILE: agent
+      S3_PATH: gsnote-memory
+      API_TOKEN: ${MEMORY_API_TOKEN:?set MEMORY_API_TOKEN in .env (openssl rand -hex 32)}
+      DB_PATH: /data/gsnote.db
+      FASTEMBED_CACHE_PATH: /models
+    volumes:
+      - memory-data:/data
+      - gsnote-models:/models
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      gsnote:
+        condition: service_healthy
 
 volumes:
   gsnote-data:
+  memory-data:
+  gsnote-models:

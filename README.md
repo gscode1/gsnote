@@ -22,15 +22,16 @@ Apache-2.0.
 ## Quick start
 
 ```bash
+git clone https://github.com/gscode1/gsnote && cd gsnote
 cp .env.example .env
-# set API_TOKEN in .env, e.g.: openssl rand -hex 32
+# set NOTES_API_TOKEN and MEMORY_API_TOKEN in .env, e.g.: openssl rand -hex 32
 docker compose up -d
-curl localhost:8000/health
+curl localhost:8000/health   # notes; agent memory is on :8001
 ```
 
-The first start downloads the embedding model (about 1.3 GB) in the background; `/ready` returns 503 until it is loaded. Data lives in the `gsnote-data` volume.
+This starts two instances from the published image, both bound to localhost: `gsnote` (personal notes, port 8000, `gsnote-data` volume) and `memory` (the [agent memory profile](#agent-memory-profile), port 8001, `memory-data` volume). The first start downloads the embedding model (about 1.3 GB) once into the shared `gsnote-models` volume; `/ready` returns 503 until it is loaded, and `memory` starts after `gsnote` is ready.
 
-Without Docker: `uv sync --extra server && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+Without Docker: `uv sync --extra server && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`. To run your own build with Compose, `docker build -t ghcr.io/gscode1/gsnote:latest .` first.
 
 ## Connect your agent
 
@@ -90,7 +91,7 @@ A second instance started with `GSNOTE_PROFILE=agent` serves project memory for 
 | `list_spaces` | List spaces with note counts |
 | `delete_memory` | Permanently delete a memory by id |
 
-To run it with Compose, use a second checkout in another directory: its own `.env` with `GSNOTE_PROFILE=agent` and a different `API_TOKEN`, and another host port in `docker-compose.yml` (e.g. `8001:8000`). Compose names the volume after the directory, so the databases stay separate. In Kubernetes, install a second release in its own namespace (the chart's resource names are fixed) with `config.GSNOTE_PROFILE: agent`. Then connect it as `memory` and add the [agent hooks](#agent-hooks).
+Compose already runs it as the `memory` service on `localhost:8001`, with its own database and `MEMORY_API_TOKEN`. In Kubernetes, install a second release in its own namespace (the chart's resource names are fixed) with `config.GSNOTE_PROFILE: agent`. Then connect it as `memory` and add the [agent hooks](#agent-hooks).
 
 ## CLI
 
@@ -273,8 +274,9 @@ Retries and missed duplicates are time-window heuristics. MCP is stateless, so c
 The database records the embedding config its vectors were built with (`EMBEDDING_MODEL`, `EMBEDDING_DIM` and the effective `EMBEDDING_DOCUMENT_PREFIX`). If the settings no longer match (say you switch to `intfloat/multilingual-e5-large`), the server still starts but logs an error and refuses `save_note`/`POST /capture`/`POST /import` and query searches (HTTP 503, MCP tool error), because mixing vector spaces gives silently wrong results. Listing without a query, `delete`, `export` and `spaces` keep working. To switch:
 
 ```bash
-docker compose stop gsnote
+docker compose stop
 # edit .env: EMBEDDING_MODEL, EMBEDDING_DIM, ...
+# repeat for each service (gsnote = notes, memory = agent memory):
 docker compose run --rm gsnote python -m app.reindex --dry-run   # optional: recorded vs new config, note count
 docker compose run --rm gsnote python -m app.reindex
 docker compose up -d
@@ -295,7 +297,7 @@ Single replica (SQLite is single-writer) with a PVC for the DB and the model cac
 
 ## Backup (optional)
 
-Off by default. Set `LITESTREAM_ENABLED=true` plus the `S3_*` variables and restart; [Litestream](https://litestream.io) replicates the DB to S3. On container start with Litestream enabled and no local DB, it restores from the replica. `scripts/test_backup_restore.sh` exercises this against a local replica.
+Off by default. Set `LITESTREAM_ENABLED=true` plus the `S3_*` variables and restart; [Litestream](https://litestream.io) replicates the DB to S3 under `S3_PATH` (default `gsnote`; Compose uses `gsnote` and `gsnote-memory`, so the two instances never share a replica). On container start with Litestream enabled and no local DB, it restores from the replica. `scripts/test_backup_restore.sh` exercises this against a local replica.
 
 ## Upgrading from the bot version
 
