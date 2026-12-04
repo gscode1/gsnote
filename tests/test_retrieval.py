@@ -1,7 +1,9 @@
+import json
+
 from app import capture
 from app.config import get_settings
 from app.db import get_conn
-from app.retrieval import Filters, search
+from app.retrieval import Filters, _vector_candidates, search, similar_notes
 
 
 def _seed(items: list[tuple[str, str]]):
@@ -272,3 +274,38 @@ def test_min_similarity_auto_default_is_for_bge_only(monkeypatch):
     monkeypatch.setenv("RETRIEVAL_MIN_SIMILARITY", "0.3")
     get_settings.cache_clear()
     assert _min_similarity(get_settings()) == 0.3
+
+
+# --- filtered vector search over a small space among many other-space notes ----------------------
+
+def _flood(space: str, text: str = "quarterly roadmap planning meeting", count: int = 600) -> None:
+    """Insert `count` notes sharing one embedding straight into the tables (beyond vec0's max k)."""
+    from app.embeddings import embed_document
+
+    vector = json.dumps(embed_document(text))
+    conn = get_conn()
+    for i in range(count):
+        conn.execute(
+            "INSERT INTO notes (id, content, category, source, space, created_at, updated_at)"
+            " VALUES (?, 'filler', 'note', 'test', ?, '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')",
+            (f"flood-{i}", space),
+        )
+        conn.execute("INSERT INTO note_vectors (note_id, embedding) VALUES (?, ?)", (f"flood-{i}", vector))
+    conn.commit()
+
+
+def test_filtered_vector_candidates_find_small_space_among_many_notes():
+    _flood("big")
+    small = capture.capture_note("roadmap planning meeting agenda", space="small")
+
+    ids = _vector_candidates(get_conn(), "quarterly roadmap planning meeting", 10, Filters(space="small"))
+    assert ids == [small["id"]]
+
+
+def test_similar_notes_flags_duplicate_in_small_space_among_many_notes():
+    fact = "The gsnote HTTP API rejects top_k outside 1..50 with HTTP 422."
+    reworded = capture.capture_note("gsnote's HTTP API returns HTTP 422 for top_k outside 1..50.", space="proj")
+    _flood("big", fact)  # other-space notes closer to the new note than the reworded one
+    new = capture.capture_note(fact, space="proj")
+
+    assert [n["id"] for n in similar_notes(new["id"], "proj")] == [reworded["id"]]
