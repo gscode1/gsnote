@@ -1,4 +1,4 @@
-# Two instances from one .env: `gsnote` (personal notes, :8000) and `memory` (agent memory, :8001).
+# Two instances from one .env: `gsnote` (user notes, :8000) and `memory` (agent memory, :8001).
 # Ports are bound to localhost on purpose (see SECURITY.md); put a TLS proxy in front for remote access.
 x-gsnote: &gsnote
   image: ghcr.io/gscode1/gsnote:latest

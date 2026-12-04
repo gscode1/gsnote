@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    # notes = personal notes (save_note, ...); agent = project memory for coding agents (save_memory, ...).
+    # notes = user notes (save_note, ...); agent = project memory for coding agents (save_memory, ...).
     # Run one instance per profile; they share code but not data. Prefixed env name so a stray
     # generic PROFILE variable can't stop the notes instance.
     profile: Literal["notes", "agent"] = Field("notes", validation_alias="GSNOTE_PROFILE")

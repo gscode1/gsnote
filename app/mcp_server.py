@@ -1,7 +1,7 @@
 """MCP server: four thin tools over capture/retrieval/spaces, served at /mcp (see app/main.py).
 
 GSNOTE_PROFILE picks the tool set: notes (save_note, ...) or agent (save_memory, ...). Different names let an
-agent connected to both instances tell personal notes from project memory."""
+agent connected to both instances tell user notes from project memory."""
 import logging
 from datetime import datetime
 from typing import Annotated, Any
@@ -22,7 +22,7 @@ from app.retrieval import MAX_TOP_K, search, similar_notes
 logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
-Personal notes memory shared across the user's agents.
+The user's own notes, for the agents they choose to connect.
 
 Saving (save_note):
 - Only when the user asks to remember something or confirms a decision or fact worth keeping.

@@ -31,7 +31,7 @@
   <text x="360" y="50" font-size="13" font-weight="600" fill="#64748b" letter-spacing="0.5">GSNOTE SERVER (SELF-HOSTED)</text>
 
   <rect x="370" y="80" width="240" height="90" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
-  <text x="490" y="113" text-anchor="middle" font-size="17" font-weight="600" fill="#1e3a8a">Personal notes</text>
+  <text x="490" y="113" text-anchor="middle" font-size="17" font-weight="600" fill="#1e3a8a">User notes</text>
   <text x="490" y="136" text-anchor="middle" font-size="13" fill="#1e40af" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">save_note · search_notes</text>
   <text x="490" y="156" text-anchor="middle" font-size="12" fill="#475569">saved when you ask</text>
 
