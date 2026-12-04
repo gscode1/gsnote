@@ -76,6 +76,9 @@ def _swap(conn, config: dict[str, str]) -> int:
         )
         count = conn.execute("SELECT COUNT(*) FROM note_vectors").fetchone()[0]
         conn.execute(f"DROP TABLE {STAGING}")
+        # similarities logged under the old model are meaningless for the new one
+        conn.execute("DELETE FROM search_log")
+        conn.execute("DELETE FROM save_log")
         db.record_embedding_config(conn, config)
         conn.commit()
     except BaseException:

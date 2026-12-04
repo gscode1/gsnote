@@ -1,5 +1,6 @@
 import io
 import json
+from copy import deepcopy
 from urllib.error import HTTPError
 
 import pytest
@@ -30,6 +31,22 @@ def no_user_config(monkeypatch, tmp_path):
     return tmp_path / "config"
 
 
+STATS = {
+    "days": 30, "enabled": True, "logging_since": "2026-12-04T10:00:00+00:00", "weak_floor": 0.45,
+    "notes": {"total": 142, "added": 38, "oldest": "2026-10-02T08:00:00+00:00",
+              "newest": "2026-12-04T09:00:00+00:00",
+              "by_category": {"decision": 58, "gotcha": 41}, "by_source": {"agent": 130, "user": 12}},
+    "searches": {"queries": 235, "listings": 410, "by_caller": {"mcp": 201, "http": 444},
+                 "empty": 28, "weak": 12, "broad": 14, "retries": 9, "missed_duplicates": 3},
+    "spaces": [
+        {"space": "gscode1-gsnote", "notes": 61, "added": 22, "queries": 184, "listings": 300,
+         "empty": 17, "weak": 8, "broad": 10, "retries": 6, "missed_duplicates": 2},
+        {"space": None, "notes": None, "added": None, "queries": 11, "listings": 0,
+         "empty": 3, "weak": 1, "broad": 0, "retries": 0, "missed_duplicates": 0},
+    ],
+}
+
+
 @pytest.fixture
 def api(monkeypatch):
     """Intercept urlopen and record requests; returns a dict of path -> payload."""
@@ -40,6 +57,7 @@ def api(monkeypatch):
         "GET /search": {"notes": [{"id": "n1", "content": "fix the tap", "space": "default",
                                    "category": "task", "created_at": "2026-03-02T10:00:00+00:00"}]},
         "GET /spaces": [{"space": "default", "notes": 2}, {"space": "work", "notes": 1}],
+        "GET /stats": STATS,
         "GET /export": {"version": 2, "notes": []},
         "DELETE /notes/abc": {"deleted": "abc"},
         "POST /import": {"imported": 3, "skipped": 1},
@@ -206,3 +224,55 @@ def test_config_files_and_agent_flag(api, no_user_config, capsys):
     assert cli.main(["spaces"]) == 0
     assert cli.main(["spaces", "--agent"]) == 0
     assert [c[2]["Authorization"] for c in api] == ["Bearer notes-tok", "Bearer agent-tok"]
+
+
+def test_stats(api, monkeypatch, capsys):
+    assert run(["stats", "--days", "7", "--space", "work"], monkeypatch) == 0
+    key, url, *_ = api[0]
+    assert key == "GET /stats"
+    assert "days=7" in url and "space=work" in url
+    out = capsys.readouterr().out
+    assert "last 30 days, logging since 2026-12-04)" in out
+    assert "142 total, +38 in window   2026-10-02 .. 2026-12-04" in out
+    assert "decision 58 · gotcha 41" in out
+    assert "235 queries · 410 listings   (mcp 201 · http 444)" in out
+    assert "empty 12% · weak 5% · broad 6% · retries 4% · missed duplicates 3" in out
+    assert "gscode1-gsnote" in out and "(all spaces)" in out
+    assert "27%" in out  # 3 of 11 queries empty in the unfiltered row
+
+
+def test_stats_default_days_and_json(api, monkeypatch, capsys):
+    assert run(["stats", "--json"], monkeypatch) == 0
+    assert "days=30" in api[0][1] and "space" not in api[0][1]
+    assert json.loads(capsys.readouterr().out) == STATS
+
+
+def test_stats_logging_off_and_no_floor(capsys):
+    payload = deepcopy(STATS)
+    payload["enabled"] = False
+    cli._print_stats(payload, "http://test")
+    out = capsys.readouterr().out
+    assert "search logging is off (STATS_ENABLED=false)" in out
+    assert "queries" not in out
+
+    payload = deepcopy(STATS)
+    payload["weak_floor"] = None
+    payload["searches"]["weak"] = None
+    for sp in payload["spaces"]:
+        sp["weak"] = None
+    cli._print_stats(payload, "http://test")
+    out = capsys.readouterr().out
+    assert "weak" not in out
+    assert "empty 12% · broad 6%" in out
+
+
+def test_stats_no_queries(capsys):
+    payload = {"days": 30, "enabled": True, "logging_since": None, "weak_floor": None,
+               "notes": {"total": 0, "added": 0, "oldest": None, "newest": None,
+                         "by_category": {}, "by_source": {}},
+               "searches": {"queries": 0, "listings": 0, "by_caller": {}, "empty": 0, "weak": None,
+                            "broad": 0, "retries": 0, "missed_duplicates": 0},
+               "spaces": []}
+    cli._print_stats(payload, "http://test")
+    out = capsys.readouterr().out
+    assert "empty - · broad - · retries -" in out

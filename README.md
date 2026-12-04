@@ -103,6 +103,7 @@ echo "from a pipe" | gsnote add
 gsnote search "postgres" --space work --since 2026-11-01 --until 2026-11-07 --top-k 5
 gsnote search --since 2026-11-01          # no query: newest matching notes
 gsnote spaces
+gsnote stats --days 30 [--space work]   # usage and search quality, see Stats
 gsnote delete <id>
 gsnote export -o gsnote-export.json
 gsnote import gsnote-export.json
@@ -219,6 +220,7 @@ All routes except `/health` need `Authorization: Bearer $API_TOKEN`. If `API_TOK
 | `POST /capture` | Save a note: `{content, space?, category?, source?}` |
 | `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k` (1–50), `broad` (`true` skips the relevance gate) |
 | `GET /spaces` | Spaces with counts |
+| `GET /stats` | Usage and search-quality stats: `days` (1–90, default 30), `space` |
 | `DELETE /notes/{id}` | Delete a note |
 | `GET /export` | All notes as JSON |
 | `POST /import` | Import an export file (skips existing ids) |
@@ -247,7 +249,22 @@ Environment variables (or `.env`); full list in [`.env.example`](.env.example).
 | `RETRIEVAL_RELATIVE_GAP` | `0.2` | Gate: drop notes whose similarity is more than this below the best match. `0` = off. Lower is stricter (`0.1` is a good tighter setting for mostly-English notes). The scale depends on the model: `intfloat/multilingual-e5-large` scores cluster between about 0.75 and 0.9, so `0.2` never filters anything there; use about `0.03` |
 | `DUPLICATE_MIN_SIMILARITY` | auto | Agent profile: `save_memory` also returns up to 3 existing memories in the same space at least this similar to the new one (`similar`: id, date, content cut to 160 characters), so the agent can delete a duplicate or superseded one. Auto: `0.85` for `BAAI/bge-*-en-v1.5`, `0.92` for `intfloat/*e5*`, off for other models. `0` = off |
 | `RRF_K` | `60` | RRF constant |
+| `STATS_ENABLED` | `true` | Log search metadata for `gsnote stats` (see [Stats](#stats)). `false` logs nothing; `/stats` still reports the note inventory |
 | `LITESTREAM_ENABLED`, `S3_*` | off | Optional backup, see below |
+
+## Stats
+
+`gsnote stats [--days N] [--space S]` (`GET /stats`) shows what is stored and how well search is working, to help tune the relevance gate. Every search and `save_memory` call is logged as metadata only (time, caller, space, category, result count, best similarity, whether it had a query); the query text is not stored.
+
+- **Notes**: totals, notes added in the window (imports included), by category and source.
+- **Searches**: queries vs. listings (no query), by caller (`mcp` or `http`; the CLI and hooks both use HTTP). The rates below count queries only.
+- **empty**: the gate returned nothing. Can be correct for a question with no answer in the notes.
+- **weak**: results whose best similarity is within 0.05 of the gate floor (`RETRIEVAL_MIN_SIMILARITY`), i.e. barely passed. Not shown when the gate has no floor.
+- **broad**: searches that skipped the gate.
+- **retries**: another query in the same space by the same caller within 2 minutes, often a sign the first one missed (but also counts follow-up questions).
+- **missed duplicates**: `save_memory` returned similar memories after a search in the same space within 10 minutes, so the search did not surface what already existed.
+
+Retries and missed duplicates are time-window heuristics. MCP is stateless, so concurrent agents blur them. Logging starts when the feature is first deployed (shown as "logging since"). Entries are pruned after 90 days, are not part of `/export`, and are cleared by `python -m app.reindex` (similarities from another model mean nothing). Set `STATS_ENABLED=false` to turn logging off. The stats tables are added by a one-way migration: an older image refuses a database that has been upgraded.
 
 ## Changing the embedding model
 

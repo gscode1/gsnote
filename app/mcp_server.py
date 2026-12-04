@@ -14,7 +14,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from app import capture, spaces
+from app import capture, spaces, stats
 from app.config import get_settings
 from app.db import EmbeddingConfigMismatch
 from app.retrieval import MAX_TOP_K, search, similar_notes
@@ -112,6 +112,7 @@ def save_memory(
     except Exception:  # the memory is saved; failing here would make the agent retry and duplicate it
         logger.exception("similar-memory lookup failed")
         similar = []
+    stats.record_save(out["space"], len(similar))
     if similar:
         out["similar"] = [{"id": n["id"], "date": _local_date(n["created_at"]),
                            "content": _truncate(n["content"])} for n in similar]
@@ -155,7 +156,7 @@ def search_notes(
     """Search notes by meaning and keywords. Without a query, list matching notes newest first. Returns today's date and timezone."""
     try:
         notes = search(query, space=space, category=category, since=since, until=until, top_k=limit,
-                       gate=False if broad else None)
+                       gate=False if broad else None, caller="mcp")
     except (ValueError, EmbeddingConfigMismatch) as e:
         raise ToolError(str(e)) from e
     now = datetime.now(ZoneInfo(get_settings().timezone))

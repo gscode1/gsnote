@@ -132,6 +132,55 @@ def cmd_spaces(args) -> None:
     _emit(args, payload, human)
 
 
+def _pct(count: int, queries: int) -> str:
+    return f"{round(100 * count / queries)}%" if queries else "-"
+
+
+def _print_stats(p: dict, url: str) -> None:
+    since = f", logging since {p['logging_since'][:10]}" if p["logging_since"] else ""
+    print(f"gsnote stats  ({url}, last {p['days']} days{since})\n")
+
+    n = p["notes"]
+    span = f"   {n['oldest'][:10]} .. {n['newest'][:10]}" if n["oldest"] else ""
+    print(f"Notes     {n['total']} total, +{n['added']} in window{span}")
+    if n["by_category"]:
+        print("          " + " · ".join(f"{k} {v}" for k, v in n["by_category"].items()))
+    if n["by_source"]:
+        print("          sources: " + " · ".join(f"{k} {v}" for k, v in n["by_source"].items()))
+
+    if not p["enabled"]:
+        print("\nsearch logging is off (STATS_ENABLED=false)")
+        return
+    s = p["searches"]
+    callers = " · ".join(f"{k} {v}" for k, v in s["by_caller"].items())
+    print(f"\nSearches  {s['queries']} queries · {s['listings']} listings   ({callers})")
+    rates = [("empty", s["empty"]), ("weak", s["weak"]), ("broad", s["broad"]), ("retries", s["retries"])]
+    print("          " + " · ".join(f"{name} {_pct(v, s['queries'])}" for name, v in rates if v is not None)
+          + f" · missed duplicates {s['missed_duplicates']}")
+
+    # weak is null everywhere when the gate has no floor, so drop its column
+    has_weak = p["weak_floor"] is not None
+    header = ["space", "notes", "added", "queries", "listings", "empty"] + (["weak"] if has_weak else []) + ["retries"]
+    rows = []
+    for sp in p["spaces"]:
+        q = sp["queries"]
+        rows.append([sp["space"] or "(all spaces)", *("-" if sp[k] is None else str(sp[k]) for k in ("notes", "added")),
+                     str(q), str(sp["listings"]), _pct(sp["empty"], q)]
+                    + ([_pct(sp["weak"], q)] if has_weak else []) + [str(sp["retries"])])
+    if rows:
+        widths = [max(len(r[i]) for r in [header, *rows]) for i in range(len(header))]
+        print()
+        for r in [header, *rows]:
+            print("  ".join(c.ljust(w) if i == 0 else c.rjust(w) for i, (c, w) in enumerate(zip(r, widths))).rstrip())
+
+
+def cmd_stats(args) -> None:
+    url = _base_url(args)
+    payload = _request("GET", "/stats", base_url=url, token=_require_token(args),
+                       params={"days": args.days, "space": args.space})
+    _emit(args, payload, lambda p: _print_stats(p, url))
+
+
 def cmd_export(args) -> None:
     payload = _request("GET", "/export", base_url=_base_url(args),
                        token=_require_token(args))
@@ -213,6 +262,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("spaces", parents=[common], help="list spaces with note counts")
     p.set_defaults(func=cmd_spaces)
+
+    p = sub.add_parser("stats", parents=[common], help="usage and search-quality statistics")
+    p.add_argument("--days", type=int, default=30, help="window in days, 1-90 (default 30)")
+    p.add_argument("--space", help="only this space")
+    p.set_defaults(func=cmd_stats)
 
     p = sub.add_parser("export", parents=[common], help="export all notes as JSON")
     p.add_argument("-o", "--output", help="output file (default stdout)")
