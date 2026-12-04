@@ -4,7 +4,9 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Image](https://img.shields.io/badge/image-ghcr.io%2Fgscode1%2Fgsnote-blue)](https://github.com/gscode1/gsnote/pkgs/container/gsnote)
 
-Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas are saved per git repository and loaded by every agent on every host at session start. The same server also keeps your personal notes. MCP, HTTP API and CLI.
+Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas are saved per git repository and loaded at session start.
+
+**One memory across agents and machines:** gsnote is a server, so Claude Code, Codex, opencode, pi and Antigravity on your laptop, desktop and remote boxes all read and write the same memory over HTTP ([how](#one-memory-for-all-your-machines)). The same server also keeps your personal notes. MCP, HTTP API and CLI.
 
 ![Claude Code sessions using gsnote agent memory](assets/demo.gif)
 
@@ -14,7 +16,7 @@ Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas
 
 - **No LLM, no API keys.** Embeddings run locally (fastembed, `bge-large` by default). The only secrets are your own tokens.
 - **One SQLite file.** Vectors ([sqlite-vec](https://github.com/asg017/sqlite-vec)) and keywords (FTS5) in one database that is easy to back up and export.
-- **Works across agents and machines.** It is a server, not a local file: Claude Code, Codex, opencode, pi and Antigravity on your laptop, desktop and remote dev boxes all read and write the same memory over HTTP. A gotcha learned on one machine shows up at the next session start on another.
+- **Works across agents and machines.** A gotcha one agent learns on your laptop shows up at the next session start in another agent on your desktop.
 - **Why not `CLAUDE.md` or built-in memory?** `CLAUDE.md` is per-repo text you maintain by hand, and one agent reads it. gsnote is searchable, written by the agents themselves, shared across agents and hosts, and warns about near-duplicates when saving.
 
 ## Quick start
