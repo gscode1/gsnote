@@ -169,7 +169,7 @@ def check_embedding_config(conn: sqlite3.Connection) -> None:
         f"The embedding configuration changed since the stored notes were embedded ({why}). Mixing "
         "vector spaces gives silently wrong search results, so capture/import and query search are "
         f"disabled. Re-embed all notes with the current settings: `{REINDEX_COMMAND}` "
-        "(stop the server first; see README, 'Changing the embedding model'), then restart. "
+        "(stop the server first; see REFERENCE.md, 'Changing the embedding model'), then restart. "
         "Alternatively restore the previous EMBEDDING_* settings."
     )
     logger.error(_embedding_mismatch)

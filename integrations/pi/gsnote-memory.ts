@@ -1,7 +1,7 @@
 // pi extension: agent-memory hooks for gsnote (GSNOTE_PROFILE=agent).
 // A thin adapter over `gsnote hook <event>` (app/hooks.py) so pi and Claude Code share one
 // implementation: pi events are translated to the hook JSON and the replies back to pi.
-// Install: copy or symlink to ~/.pi/agent/extensions/gsnote-memory.ts (see README "Agent hooks").
+// Install: copy or symlink to ~/.pi/agent/extensions/gsnote-memory.ts (see integrations/pi/README.md).
 import { spawn } from "node:child_process";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 

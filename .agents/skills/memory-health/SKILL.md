@@ -14,7 +14,7 @@ tokens or the env files in `~/.config/gsnote/`.
 
 - `gsnote health --agent` and `gsnote health`: both reachable, at the expected URL.
 - `gsnote search --agent "test" --broad --top-k 1`: a query search works. A 503 means the server's
-  embedding config no longer matches the stored vectors (see README, "Changing the embedding model").
+  embedding config no longer matches the stored vectors (see REFERENCE.md, "Changing the embedding model").
 - `gsnote spaces --agent`: counts per space.
 
 ## 2. Snapshot

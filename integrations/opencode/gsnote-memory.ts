@@ -1,7 +1,7 @@
 // opencode 2.x plugin: agent-memory hooks for gsnote (GSNOTE_PROFILE=agent).
 // A thin adapter over `gsnote hook <event>` (app/hooks.py) so opencode and Claude Code share one
 // implementation: opencode hooks are translated to the hook JSON and the replies back to opencode.
-// Install: copy or symlink to ~/.config/opencode/plugins/gsnote-memory.ts (see README "Agent hooks").
+// Install: copy or symlink to ~/.config/opencode/plugins/gsnote-memory.ts (see integrations/opencode/README.md).
 import { spawn } from "node:child_process";
 import { Plugin } from "@opencode/plugin";
 
