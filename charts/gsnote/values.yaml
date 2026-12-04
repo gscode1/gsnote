@@ -13,6 +13,7 @@ config:
   EMBEDDING_DIM: "1024"
   # EMBEDDING_BASE_URL: http://ollama:11434/v1  # with EMBEDDING_PROVIDER=api
   TIMEZONE: UTC # IANA name, e.g. Europe/Warsaw; date-only search filters mean whole days here
+  # STATS_ENABLED: "true" # log search metadata for `gsnote stats`; "false" logs nothing
   LITESTREAM_ENABLED: "false"
   # S3_BUCKET: ""
   # S3_ENDPOINT: ""
