@@ -1,4 +1,5 @@
 """Embeddings: in-process fastembed (ONNX, CPU) by default, or any OpenAI-compatible endpoint."""
+import logging
 import math
 import re
 import threading
@@ -7,6 +8,7 @@ import httpx
 
 from app.config import get_settings
 
+logger = logging.getLogger(__name__)
 
 # bge v1.5 English models are trained to see this instruction before *queries* (not documents).
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
@@ -62,6 +64,23 @@ def _model():
 
             _loaded_model = TextEmbedding(model_name=get_settings().embedding_model)
     return _loaded_model
+
+
+def model_ready() -> bool:
+    """True when requests will not wait on a model load (api provider, or local model in memory).
+
+    Without warm-up nothing loads the model until a request arrives, so report ready rather than
+    keep the pod out of rotation forever."""
+    settings = get_settings()
+    return settings.embedding_provider == "api" or not settings.embedding_warmup or _loaded_model is not None
+
+
+def warm_up() -> None:
+    """Load the local model; a failure is only logged, the first request retries the load."""
+    try:
+        _model()
+    except Exception:
+        logger.exception("Embedding model warm-up failed; it will load on the first request")
 
 
 def _embed_api(texts: list[str]) -> list[list[float]]:

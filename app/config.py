@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     embedding_dim: int = 1024
     embedding_base_url: str = ""  # required when provider=api, e.g. http://ollama:11434/v1
     embedding_api_key: str = ""  # optional; many local servers need none
+    # Load the local model in the background at startup so the first request is not the slow one.
+    embedding_warmup: bool = True
     # Prefix prepended to QUERIES only (never to stored notes). None = auto: the bge-v1.5 English
     # instruction for BAAI/bge-*-en-v1.5, nothing for other models. "" = explicitly no prefix.
     embedding_query_prefix: str | None = None
