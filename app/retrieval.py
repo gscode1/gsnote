@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timezone
 from zoneinfo import ZoneInfo
 
+from app import stats
 from app.capture import normalize_category
 from app.config import get_settings
 from app.db import get_conn, require_vectors_ready
@@ -297,6 +298,7 @@ def search(
     until: str | None = None,
     top_k: int | None = None,
     gate: bool | None = None,
+    caller: str | None = None,
 ) -> list[dict]:
     """Hybrid retrieval over notes matching the filters (space=None = all spaces).
 
@@ -306,7 +308,16 @@ def search(
     since/until: YYYY-MM-DD (whole day in the configured TIMEZONE) or an ISO-8601 datetime.
     Raises ValueError on invalid filters or top_k outside 1..MAX_TOP_K. With an empty query,
     lists the newest matching notes (score is None). Otherwise each result carries its fused `score`.
+
+    caller ("mcp" or "http"): log this search for `gsnote stats`; None logs nothing (eval, tests).
     """
+    results = _search(query, space, category, since, until, top_k, gate)
+    if caller:
+        stats.record_search(caller, query, build_filters(space, category), gate is False, results)
+    return results
+
+
+def _search(query, space, category, since, until, top_k, gate) -> list[dict]:
     if top_k is not None and not 1 <= top_k <= MAX_TOP_K:
         # Unchecked, a negative LIMIT is unlimited in SQLite and slices off the tail of the results.
         raise ValueError(f"top_k must be between 1 and {MAX_TOP_K}")

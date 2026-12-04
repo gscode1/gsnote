@@ -4,17 +4,18 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Response
 from pydantic import BaseModel
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from app import stats
 from app.capture import capture_note, delete_note, import_notes
 from app.config import get_settings
 from app.db import EmbeddingConfigMismatch, cursor, get_conn, run_migrations
 from app.mcp_server import new_session_manager
 from app.retrieval import search
-from app.spaces import list_spaces
+from app.spaces import list_spaces, normalize_space
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     run_migrations()
+    stats.prune()
     app.state.mcp_manager = new_session_manager()
     async with app.state.mcp_manager.run():
         yield
@@ -98,7 +100,7 @@ def search_endpoint(
 ):
     try:
         notes = search(q, space=space, category=category, since=since, until=until, top_k=top_k,
-                       gate=False if broad else None)
+                       gate=False if broad else None, caller="http")
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     return {"notes": notes}
@@ -107,6 +109,14 @@ def search_endpoint(
 @app.get("/spaces", dependencies=[Depends(require_api_token)])
 def spaces_endpoint():
     return list_spaces()
+
+
+@app.get("/stats", dependencies=[Depends(require_api_token)])
+def stats_endpoint(days: int = Query(30, ge=1, le=stats.RETENTION_DAYS), space: str | None = None):
+    try:
+        return stats.compute(days, normalize_space(space) if space else None)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @app.delete("/notes/{note_id}", dependencies=[Depends(require_api_token)])

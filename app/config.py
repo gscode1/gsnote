@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     # 0 disables.
     duplicate_min_similarity: float | None = None
 
+    # --- stats ---
+    # Log search/save metadata (never query text) for `gsnote stats`. False logs nothing.
+    stats_enabled: bool = True
+
     # --- backup ---
     litestream_enabled: bool = False
     s3_bucket: str = ""
