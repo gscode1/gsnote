@@ -42,6 +42,15 @@ Compose already runs it as the `memory` service on `localhost:8001`, with its ow
 
 `gsnote` is a thin client over the HTTP API (a stdlib-only base install: `uv tool install git+https://github.com/gscode1/gsnote`; `uv run gsnote ...` from a checkout). It takes the URL and token from `--url`/`--token`, then `GSNOTE_URL`/`API_TOKEN`, then `~/.config/gsnote/notes.env` (same keys; default URL `http://localhost:8000`). `--agent` uses the agent-memory instance instead: `GSNOTE_AGENT_URL`/`GSNOTE_AGENT_TOKEN` or `~/.config/gsnote/agent.env`, the file the [agent hooks](#agent-hooks) read. `--json` works on every command.
 
+`gsnote serve` runs the server itself, without Docker (needs the `server` extra: `uv tool install 'gsnote[server] @ git+https://github.com/gscode1/gsnote'`):
+
+```bash
+gsnote serve                        # user notes, 127.0.0.1:8000
+gsnote serve --profile agent        # agent memory, 127.0.0.1:8001
+```
+
+Options: `--profile notes|agent`, `--port`, `--host` (default `127.0.0.1`), `--db PATH`. The token is read like the client does, from `API_TOKEN` / `~/.config/gsnote/notes.env` (notes) or `GSNOTE_AGENT_TOKEN` / `~/.config/gsnote/agent.env` (agent), and never from a flag, so it does not show up in `ps`; without one it exits and prints how to create it. Other settings keep their usual environment variables, which win over the defaults: `DB_PATH` (default `${XDG_DATA_HOME:-~/.local/share}/gsnote/<profile>.db`, `--db` overrides it), `TIMEZONE`, `EMBEDDING_*`. `FASTEMBED_CACHE_PATH` defaults to `${XDG_CACHE_HOME:-~/.cache}/gsnote/fastembed`, shared by both profiles, so the model (about 1.3 GB) is downloaded once and not into a temp dir the OS may wipe. One worker; run it under your own service manager if you want it at login.
+
 ```bash
 gsnote health                     # prints the server URL it checked
 gsnote add "Decided to move the API to Postgres" --space work --category decision

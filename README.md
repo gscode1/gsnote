@@ -33,6 +33,17 @@ curl localhost:8001/ready   # 503 until the embedding model is loaded
 
 This starts two instances on localhost: `gsnote` (user notes, `:8000`) and `memory` (agent memory, `:8001`), each with its own database and token. The first start downloads the embedding model (about 1.3 GB) once.
 
+Without Docker, as a plain program (needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv tool install 'gsnote[server] @ git+https://github.com/gscode1/gsnote'
+mkdir -p ~/.config/gsnote
+echo GSNOTE_AGENT_TOKEN=$(openssl rand -hex 32) >> ~/.config/gsnote/agent.env && chmod 600 ~/.config/gsnote/agent.env
+gsnote serve --profile agent    # agent memory on 127.0.0.1:8001
+```
+
+For user notes, put `API_TOKEN=...` in `~/.config/gsnote/notes.env` and run `gsnote serve` (`:8000`). Details in [REFERENCE.md](REFERENCE.md#cli).
+
 ### One memory for all your machines
 
 Run it once where every machine can reach it (a home server, a VPS, a Tailscale node) and point each machine at that URL instead of `localhost`. The ports are bound to localhost on purpose, so put a TLS reverse proxy or a private network in front (see [SECURITY.md](SECURITY.md)). The same repository maps to the same space on every machine, because the space comes from the `origin` remote, so a session on your desktop picks up what an agent saved on your laptop.
@@ -106,7 +117,7 @@ uv sync --extra dev
 uv run pytest
 ```
 
-Without Docker (set `API_TOKEN` in `.env`): `uv sync --extra server && uv run uvicorn app.main:app --port 8000`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Without Docker: `uv run gsnote serve` (see [Quick start](#quick-start)). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
