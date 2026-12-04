@@ -235,6 +235,41 @@ def cmd_mcp_headers(args) -> None:
     print(json.dumps({"Authorization": f"Bearer {token}"}))
 
 
+def _xdg(var: str, default: str) -> Path:
+    return Path(os.environ.get(var) or Path.home() / default) / "gsnote"
+
+
+def cmd_serve(args) -> None:
+    """Run the server in this process. Settings come from the environment, so set it before importing the app."""
+    agent = args.profile == "agent"
+    token = _config(argparse.Namespace(agent=agent, url=None, token=args.token))["token"]
+    if not token:
+        env_file, key = ("agent.env", "GSNOTE_AGENT_TOKEN") if agent else ("notes.env", "API_TOKEN")
+        raise CliError(f"no API token for the {args.profile} profile. Create one with:\n"
+                       f"  mkdir -p ~/.config/gsnote && echo {key}=$(openssl rand -hex 32) >> ~/.config/gsnote/{env_file}"
+                       f" && chmod 600 ~/.config/gsnote/{env_file}")
+    data_dir = _xdg("XDG_DATA_HOME", ".local/share")
+    os.environ["GSNOTE_PROFILE"] = args.profile
+    os.environ["API_TOKEN"] = token  # the server always reads API_TOKEN; an exported one may belong to the other profile
+    if args.db:
+        os.environ["DB_PATH"] = args.db
+    os.environ.setdefault("DB_PATH", str(data_dir / f"{args.profile}.db"))
+    # fastembed's default cache is a temp dir the OS may wipe
+    os.environ.setdefault("FASTEMBED_CACHE_PATH", str(_xdg("XDG_CACHE_HOME", ".cache") / "fastembed"))
+    Path(os.environ["DB_PATH"]).expanduser().parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import uvicorn
+
+        from app.main import app  # after the environment: settings are read at import
+    except ImportError as e:
+        raise CliError(f"the server needs its extra ({e}). Install it with:\n"
+                       "  uv tool install 'gsnote[server] @ git+https://github.com/gscode1/gsnote'") from e
+    port = args.port or (8001 if agent else 8000)
+    print(f"gsnote {args.profile} on http://{args.host}:{port}, database {os.environ['DB_PATH']} "
+          f"(the first start downloads the ~1.3 GB embedding model)", file=sys.stderr)
+    uvicorn.run(app, host=args.host, port=port)
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--url", help=f"server URL (env GSNOTE_URL, default {DEFAULT_URL})")
@@ -300,6 +335,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("mcp-headers", help="print the agent instance's MCP auth headers as JSON (for Claude Code)")
     p.set_defaults(func=cmd_mcp_headers)
+
+    p = sub.add_parser("serve", help="run the server on this machine (needs the server extra)")
+    p.add_argument("--profile", choices=["notes", "agent"], default="notes",
+                   help="notes: user notes (default); agent: coding-agent memory")
+    p.add_argument("--port", type=int, help="default 8000 for notes, 8001 for agent")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--db", help="database file (default ~/.local/share/gsnote/<profile>.db; env DB_PATH)")
+    p.add_argument("--token", help="API token (default: notes API_TOKEN / notes.env, agent GSNOTE_AGENT_TOKEN / agent.env)")
+    p.set_defaults(func=cmd_serve)
 
     return parser
 
