@@ -239,7 +239,7 @@ def _listing(profile: str) -> dict:
 
 
 def test_notes_profile_is_unchanged():
-    # The notes instance is the user's personal notes: its tools and guidance must not drift
+    # The notes instance is the user's notes: its tools and guidance must not drift
     # when agent features are added. Update the snapshot only for a deliberate notes change.
     assert _listing("notes") == json.loads(SNAPSHOT.read_text())
 

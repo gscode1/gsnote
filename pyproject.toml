@@ -1,7 +1,7 @@
 [project]
 name = "gsnote"
 version = "0.1.0"
-description = "Self-hosted personal notes and coding-agent memory: MCP server, hybrid search, local embeddings, one SQLite file"
+description = "Self-hosted coding-agent memory and user notes: MCP server, hybrid search, local embeddings, one SQLite file"
 readme = "README.md"
 keywords = ["mcp", "notes", "memory", "sqlite", "sqlite-vec", "hybrid-search", "self-hosted"]
 requires-python = ">=3.12"

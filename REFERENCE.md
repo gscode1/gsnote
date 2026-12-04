@@ -27,7 +27,7 @@ The notes instance serves MCP at `http://localhost:8000/mcp` (streamable HTTP, s
 
 ## Agent memory profile
 
-A second instance started with `GSNOTE_PROFILE=agent` serves project memory for coding agents instead of personal notes. Run it next to your notes instance, with its own database and token. It serves `save_memory`, `search_memory`, `list_spaces` and `delete_memory`, with instructions telling agents to save decisions, conventions and gotchas on their own. The different tool names keep an agent that has both servers connected from mixing up your notes and its memory. `save_memory` needs an explicit space and refuses `default`. Use one space per project and `global` for preferences that apply everywhere. The HTTP API and CLI work the same on both profiles.
+A second instance started with `GSNOTE_PROFILE=agent` serves project memory for coding agents instead of user notes. Run it next to your notes instance, with its own database and token. It serves `save_memory`, `search_memory`, `list_spaces` and `delete_memory`, with instructions telling agents to save decisions, conventions and gotchas on their own. The different tool names keep an agent that has both servers connected from mixing up your notes and its memory. `save_memory` needs an explicit space and refuses `default`. Use one space per project and `global` for preferences that apply everywhere. The HTTP API and CLI work the same on both profiles.
 
 | Tool | What it does |
 |---|---|

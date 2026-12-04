@@ -1,13 +1,13 @@
 ---
 name: memory-health
-description: Audit gsnote agent memory (and, read-only, personal notes) for health, duplicates, stale or wrong facts, noise, leaked secrets and misplaced spaces, then clean up with the user's approval. Use when the user asks to check, validate, review or clean the memory.
+description: Audit gsnote agent memory (and, read-only, user notes) for health, duplicates, stale or wrong facts, noise, leaked secrets and misplaced spaces, then clean up with the user's approval. Use when the user asks to check, validate, review or clean the memory.
 ---
 
 # Memory health
 
 Audit first, change nothing until the user approves. Deletions cannot be undone.
 
-Use the `gsnote` CLI (`--agent` = agent-memory instance; without it = personal notes). Never print
+Use the `gsnote` CLI (`--agent` = agent-memory instance; without it = user notes). Never print
 tokens or the env files in `~/.config/gsnote/`.
 
 ## 1. Health
@@ -43,7 +43,7 @@ Review every memory (`id`, `content`, `category`, `space`, `created_at`). Flag:
 6. **Misplaced**: anything in `default`; `local-*` spaces (repos without a usable remote);
    project facts in `global` or preferences in a project space.
 
-Personal notes (instance without `--agent`) are the user's own: report secrets and exact duplicates
+User notes (instance without `--agent`) are the user's own: report secrets and exact duplicates
 only, and never change them unless the user explicitly asks.
 
 ## 4. Report

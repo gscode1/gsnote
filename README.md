@@ -8,7 +8,7 @@ Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas
 
 **One memory across agents and machines:** gsnote is a server, so Claude Code, Codex, opencode, pi and Antigravity on your laptop, desktop and remote boxes all read and write the same memory over HTTP ([how](#one-memory-for-all-your-machines)).
 
-**Personal notes, kept separate:** an optional second instance with its own MCP server, database and token. No agent gets it unless you connect it, so you can keep your notes to one agent you trust, for example one running a local model.
+**User notes, kept separate:** an optional second instance with its own MCP server, database and token. No agent gets it unless you connect it, so you can keep your notes to one agent you trust, for example one running a local model.
 
 ![Claude Code sessions using gsnote agent memory](assets/demo.gif)
 
@@ -31,7 +31,7 @@ docker compose up -d
 curl localhost:8001/ready   # 503 until the embedding model is loaded
 ```
 
-This starts two instances on localhost: `gsnote` (personal notes, `:8000`) and `memory` (agent memory, `:8001`), each with its own database and token. The first start downloads the embedding model (about 1.3 GB) once.
+This starts two instances on localhost: `gsnote` (user notes, `:8000`) and `memory` (agent memory, `:8001`), each with its own database and token. The first start downloads the embedding model (about 1.3 GB) once.
 
 ### One memory for all your machines
 
@@ -56,7 +56,7 @@ Claude Code asks for the agent URL once (`http://localhost:8001`, without `/mcp`
 
 Already set up by hand? Run `claude mcp remove memory` and delete the gsnote hooks from `~/.claude/settings.json` first. Otherwise Claude Code ignores the plugin's server as a duplicate and the hooks run twice.
 
-Personal notes (optional): connect them only to the agents you want to read them. In Claude Code (`--scope user` makes it available in every project):
+User notes (optional): connect them only to the agents you want to read them. In Claude Code (`--scope user` makes it available in every project):
 
 ```bash
 claude mcp add --scope user --transport http gsnote http://localhost:8000/mcp \
