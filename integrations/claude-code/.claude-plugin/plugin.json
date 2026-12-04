@@ -1,0 +1,16 @@
+{
+  "name": "gsnote",
+  "description": "Project memory for Claude Code: connects the gsnote agent-memory MCP server and runs the gsnote hooks. Needs the gsnote CLI and ~/.config/gsnote/agent.env.",
+  "homepage": "https://github.com/gscode1/gsnote",
+  "repository": "https://github.com/gscode1/gsnote",
+  "license": "Apache-2.0",
+  "author": { "name": "gscode1" },
+  "userConfig": {
+    "agent_url": {
+      "type": "string",
+      "title": "Agent memory URL",
+      "description": "Base URL of the agent-memory instance, the same as GSNOTE_AGENT_URL in ~/.config/gsnote/agent.env (without /mcp)",
+      "required": true
+    }
+  }
+}

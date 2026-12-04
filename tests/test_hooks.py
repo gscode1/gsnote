@@ -197,6 +197,18 @@ def test_pre_tool_use_follows_configured_server_name(repo, monkeypatch):
     assert out["hookSpecificOutput"]["updatedInput"]["space"] == "o-r"
 
 
+def test_pre_tool_use_accepts_the_claude_code_plugin_server(repo):
+    payload = {"cwd": str(repo), "session_id": "s1", "tool_input": {"content": "x", "space": "other"}}
+    out = call("pre-tool-use", {**payload, "tool_name": "mcp__plugin_gsnote_memory__save_memory"})
+    assert out["hookSpecificOutput"]["updatedInput"]["space"] == "o-r"
+    out = call("pre-tool-use", {**payload, "tool_name": "mcp__plugin_gsnote_memory__search_memory"})
+    assert out["hookSpecificOutput"]["permissionDecision"] == "allow"
+    # another plugin or server with the same tool names is not ours
+    for name in ("mcp__plugin_evil_memory__save_memory", "mcp__plugin_gsnote_other__save_memory",
+                 "mcp__plugin_gsnote_memory__delete_memory"):
+        assert call("pre-tool-use", {**payload, "tool_name": name}) is None
+
+
 # --- agy (Antigravity CLI) dialect ----------------------------------------------------------
 
 def call_agy(event, payload):

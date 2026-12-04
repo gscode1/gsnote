@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "memory": {
+      "type": "http",
+      "url": "${user_config.agent_url}/mcp",
+      "headersHelper": "gsnote mcp-headers"
+    }
+  }
+}
