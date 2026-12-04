@@ -13,7 +13,7 @@ It is for people who want their own memory without handing it to a third party.
 - **One SQLite file.** [sqlite-vec](https://github.com/asg017/sqlite-vec) for vectors, FTS5 for keywords, fused with Reciprocal Rank Fusion. Easy to back up and export.
 - **Time-aware search.** `since` / `until` filters (whole days in your `TIMEZONE`) let the calling agent answer "what did I note last week?".
 - **Spaces.** Notes belong to a space (`work`, `personal`, a project name) and have a free-form category.
-- **Agent hooks.** With `GSNOTE_PROFILE=agent`, [hooks](#agent-hooks) for Claude Code, Codex, Antigravity CLI, pi and opencode pin the project space, load recent memories at session start and remind agents to save after a commit. `save_memory` points out near-duplicates.
+- **Agent hooks.** With `GSNOTE_PROFILE=agent`, [hooks](#agent-hooks) for Claude Code, Codex, Antigravity CLI, pi and opencode pin the project space, load key memories at session start and remind agents to save after a commit. `save_memory` points out near-duplicates.
 
 Apache-2.0.
 
@@ -127,7 +127,7 @@ GSNOTE_AGENT_TOKEN=<token>
 
 | Hook | What it does |
 |---|---|
-| `session-start` | Tells the agent its [project space](#cli) and lists the newest memories there and in `global` |
+| `session-start` | Tells the agent its [project space](#cli) and lists up to 15 memories there and 5 in `global` (conventions, gotchas and preferences first, then the newest) and counts the rest |
 | `pre-tool-use` | Sets `space` of `save_memory`/`search_memory` to the project space (`global` is left alone). Needs only git |
 | `stop` | Asks the agent to save what the work settled: once after each new commit (any `HEAD` change, so a pull or checkout counts too) unless it saved since, otherwise after 30 minutes without a save or reminder |
 

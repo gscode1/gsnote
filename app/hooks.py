@@ -5,7 +5,7 @@ app/agy.py with --format agy). They read the hook payload
 on stdin and print at most one JSON reply. They fail open: any error means no output, so a down
 server or a bug never blocks the agent. Stdlib only.
 
-- session-start: tell the agent its project space and show recent memories.
+- session-start: tell the agent its project space and show its key memories.
 - pre-tool-use: pin save_memory/search_memory to the project space (git only, no network).
 - stop: after a commit (or a while without one), remind the agent to save what the work settled.
 """
@@ -25,7 +25,9 @@ STATE_DIR = Path.home() / ".cache" / "gsnote" / "hooks"
 TIMEOUT = 3  # seconds per request; hooks must not stall the agent
 REMIND_EVERY = 30 * 60  # seconds between Stop reminders when nothing was committed
 STATE_TTL = 7 * 24 * 60 * 60
-RECENT_PROJECT, RECENT_GLOBAL = 15, 5
+SHOWN_PROJECT, SHOWN_GLOBAL = 15, 5
+FETCH = 50  # newest notes pulled per space (the server's top_k ceiling), then ranked here
+DURABLE = ("convention", "gotcha", "preference")  # outlive the task that produced them
 
 
 def run(event: str, stdin=sys.stdin, stdout=sys.stdout, fmt: str = "claude") -> int:
@@ -53,7 +55,8 @@ def session_start(payload: dict) -> dict | None:
     if not _read_state(payload):  # resume/compact also fire SessionStart: keep the original start
         _update_state(payload, started=time.time(), head=head_commit(payload.get("cwd") or "."))
     lines = [f"Project memory space: {space}. Save lasting decisions, conventions and gotchas with save_memory."]
-    lines += _recent(space, RECENT_PROJECT) + _recent("global", RECENT_GLOBAL)
+    counts = _counts()
+    lines += _listing(space, SHOWN_PROJECT, counts) + _listing("global", SHOWN_GLOBAL, counts)
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(lines)}}
 
 
@@ -108,17 +111,38 @@ def stop(payload: dict) -> dict | None:
 HANDLERS = {"session-start": session_start, "pre-tool-use": pre_tool_use, "stop": stop}
 
 
-def _recent(space: str, limit: int) -> list[str]:
-    """Newest memories in a space as one line each; empty if the server is unreachable."""
+def _counts() -> dict[str, int]:
+    """Notes per space; empty if the server is unreachable or too old to list them."""
+    url, token = _config()
+    if not url or not token:
+        return {}
+    try:
+        spaces = _request("GET", "/spaces", base_url=url, token=token, timeout=TIMEOUT)
+        return {s["space"]: s["notes"] for s in spaces}
+    except (CliError, KeyError, TypeError):
+        return {}
+
+
+def _listing(space: str, limit: int, counts: dict[str, int]) -> list[str]:
+    """Memories of a space as one line each, durable categories first, then newest; empty if unreachable.
+
+    One request per space: durable notes are picked from the newest FETCH, so they are not lost
+    behind newer decisions and todos (the sort is stable, so each group stays newest first).
+    """
     url, token = _config()
     if not url or not token:
         return []
     try:
         notes = _request("GET", "/search", base_url=url, token=token,
-                         params={"space": space, "top_k": limit}, timeout=TIMEOUT)["notes"]
+                         params={"space": space, "top_k": FETCH}, timeout=TIMEOUT)["notes"]
     except CliError:
         return []
-    return [f"- {n['created_at'][:10]} [{space}/{n['category']}] {n['content']}" for n in notes]
+    shown = sorted(notes, key=lambda n: n["category"] not in DURABLE)[:limit]
+    lines = [f"- {n['created_at'][:10]} [{space}/{n['category']}] {n['content']}" for n in shown]
+    more = max(counts.get(space, 0), len(notes)) - len(shown)
+    if more > 0:
+        lines.append(f"{more} more in {space}: use search_memory.")
+    return lines
 
 
 def _config() -> tuple[str, str]:

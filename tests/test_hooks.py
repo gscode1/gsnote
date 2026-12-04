@@ -33,7 +33,9 @@ def test_session_start_names_space_and_lists_recent(repo, monkeypatch):
     (repo.parent / "agent.env").write_text("GSNOTE_AGENT_URL=http://mem\n# comment\nGSNOTE_AGENT_TOKEN='tok'\n")
     seen = []
 
-    def fake_request(method, path, *, base_url, token, params, timeout):
+    def fake_request(method, path, *, base_url, token, timeout, params=None):
+        if path == "/spaces":
+            return [{"space": "o-r", "notes": 1}, {"space": "global", "notes": 1}]
         seen.append((base_url, token, params["space"], timeout))
         return {"notes": [{"created_at": "2026-12-01T10:00:00+00:00", "category": "decision",
                            "content": f"fact in {params['space']}"}]}
@@ -44,6 +46,47 @@ def test_session_start_names_space_and_lists_recent(repo, monkeypatch):
     assert ctx[0].startswith("Project memory space: o-r.")
     assert ctx[1:] == ["- 2026-12-01 [o-r/decision] fact in o-r", "- 2026-12-01 [global/decision] fact in global"]
     assert seen == [("http://mem", "tok", "o-r", 3), ("http://mem", "tok", "global", 3)]
+
+
+def _serve(monkeypatch, repo, notes, counts):
+    (repo.parent / "agent.env").write_text("GSNOTE_AGENT_URL=http://mem\nGSNOTE_AGENT_TOKEN=tok\n")
+
+    def fake_request(method, path, *, base_url, token, timeout, params=None):
+        if path == "/spaces":
+            if counts is None:  # old server without the listing
+                raise hooks.CliError("404 from server")
+            return [{"space": s, "notes": n} for s, n in counts.items()]
+        return {"notes": notes.get(params["space"], [])}
+
+    monkeypatch.setattr(hooks, "_request", fake_request)
+    out = call("session-start", {"cwd": str(repo), "session_id": "s1"})
+    return out["hookSpecificOutput"]["additionalContext"].splitlines()[1:]
+
+
+def _note(i, category):  # larger i = newer; the server returns newest first
+    return {"created_at": f"2026-01-{i:02d}T00:00:00+00:00", "category": category, "content": f"n{i}"}
+
+
+def _contents(lines):
+    return [line.split("] ")[1] for line in lines]
+
+
+def test_session_start_prefers_durable_categories_and_counts_the_rest(repo, monkeypatch):
+    newest_first = [_note(i, "decision") for i in range(28, 8, -1)] + [
+        _note(5, "convention"), _note(4, "gotcha"), _note(3, "preference")]
+    ctx = _serve(monkeypatch, repo, {"o-r": newest_first}, {"o-r": 30})
+    assert _contents(ctx[:-1]) == ["n5", "n4", "n3"] + [f"n{i}" for i in range(28, 16, -1)]
+    assert ctx[-1] == "15 more in o-r: use search_memory."
+
+
+def test_session_start_has_no_more_line_when_everything_fits(repo, monkeypatch):
+    ctx = _serve(monkeypatch, repo, {"o-r": [_note(2, "todo"), _note(1, "gotcha")]}, {"o-r": 2})
+    assert _contents(ctx) == ["n1", "n2"]
+
+
+def test_session_start_lists_without_counts_from_an_old_server(repo, monkeypatch):
+    ctx = _serve(monkeypatch, repo, {"o-r": [_note(1, "decision")]}, None)
+    assert _contents(ctx) == ["n1"]
 
 
 def test_session_start_without_server_still_names_space(repo):
