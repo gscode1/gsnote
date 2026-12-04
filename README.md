@@ -133,7 +133,16 @@ GSNOTE_AGENT_TOKEN=<token>
 
 Hooks never block the agent: on any error (server down, no config, not a git repository) they print nothing. `GSNOTE_HOOKS=0` turns them off, e.g. for headless runs.
 
-Claude Code: connect the MCP server as `memory` (or set `GSNOTE_AGENT_MCP_NAME`), then add the hooks to `~/.claude/settings.json`:
+Claude Code: install the plugin, which bundles the MCP server and the three hooks:
+
+```bash
+claude plugin marketplace add gscode1/gsnote
+claude plugin install gsnote@gsnote
+```
+
+Claude Code asks for the instance URL once (same value as `GSNOTE_AGENT_URL`, without `/mcp`). The token is never copied: the plugin's `headersHelper` runs `gsnote mcp-headers`, which reads it from `agent.env`. If the `gsnote` CLI is missing the hooks do nothing. Remove an older manual setup first (`claude mcp remove memory` and the hooks in `~/.claude/settings.json`), otherwise Claude Code ignores the plugin's server as a duplicate and the hooks run twice.
+
+Manual alternative, without the plugin: connect the MCP server as `memory` (or set `GSNOTE_AGENT_MCP_NAME`) and add the hooks to `~/.claude/settings.json`:
 
 ```bash
 claude mcp add --scope user --transport http memory https://memory.example.com/mcp \
