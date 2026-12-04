@@ -26,7 +26,7 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 COPY migrations ./migrations
 
-RUN pip install --no-cache-dir -e .
+RUN pip install --no-cache-dir -e ".[server]"
 
 # By default the embedding model is pulled at first use, not baked into the image.
 # Bake runs with the default cache path on purpose: if it used FASTEMBED_CACHE_PATH below,

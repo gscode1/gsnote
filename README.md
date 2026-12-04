@@ -30,7 +30,7 @@ curl localhost:8000/health
 
 The first start downloads the embedding model (about 1.3 GB) in the background; `/ready` returns 503 until it is loaded. Data lives in the `gsnote-data` volume.
 
-Without Docker: `uv sync && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+Without Docker: `uv sync --extra server && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`.
 
 ## Connect your agent
 
@@ -94,7 +94,7 @@ To run it with Compose, use a second checkout in another directory: its own `.en
 
 ## CLI
 
-`gsnote` is a thin client over the HTTP API (installed with the package; `uv run gsnote ...` from a checkout). It takes the URL and token from `--url`/`--token`, then `GSNOTE_URL`/`API_TOKEN`, then `~/.config/gsnote/notes.env` (same keys; default URL `http://localhost:8000`). `--agent` uses the agent-memory instance instead: `GSNOTE_AGENT_URL`/`GSNOTE_AGENT_TOKEN` or `~/.config/gsnote/agent.env`, the file the [agent hooks](#agent-hooks) read. `--json` works on every command.
+`gsnote` is a thin client over the HTTP API (a stdlib-only base install: `uv tool install git+https://github.com/gscode1/gsnote`; `uv run gsnote ...` from a checkout). It takes the URL and token from `--url`/`--token`, then `GSNOTE_URL`/`API_TOKEN`, then `~/.config/gsnote/notes.env` (same keys; default URL `http://localhost:8000`). `--agent` uses the agent-memory instance instead: `GSNOTE_AGENT_URL`/`GSNOTE_AGENT_TOKEN` or `~/.config/gsnote/agent.env`, the file the [agent hooks](#agent-hooks) read. `--json` works on every command.
 
 ```bash
 gsnote health                     # prints the server URL it checked
@@ -280,7 +280,7 @@ docker compose run --rm gsnote python -m app.reindex
 docker compose up -d
 ```
 
-Without Docker: `uv run python -m app.reindex` (or `gsnote-reindex`) with `DB_PATH` and the new `EMBEDDING_*` set. In Kubernetes, scale the Deployment to 0 and run the same command in a one-off pod with the same PVC and env.
+Without Docker: `uv run --extra server python -m app.reindex` (`gsnote-reindex` also needs the `server` extra) with `DB_PATH` and the new `EMBEDDING_*` set. In Kubernetes, scale the Deployment to 0 and run the same command in a one-off pod with the same PVC and env.
 
 The command re-embeds every note with the current settings (progress is printed; the first run with a new model downloads it) into a staging table, then swaps it in with one transaction together with the recorded config. The old vectors stay untouched until that swap, so an interrupted run changes nothing and you can just rerun it. Run it with the server stopped. Changing `EMBEDDING_QUERY_PREFIX` needs no reindex. A database from before this feature has its current settings recorded on first start (assumed to match; if its vector dimension differs from `EMBEDDING_DIM` it counts as a mismatch). To go back instead, restore the old settings.
 
