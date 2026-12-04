@@ -63,6 +63,10 @@ claude mcp add --scope user --transport http gsnote http://localhost:8000/mcp \
   --header "Authorization: Bearer <your NOTES_API_TOKEN>"
 ```
 
+![An agent using gsnote user notes: listing spaces, a date-filtered search, saving into a space, and recall across notes](assets/demo-notes.gif)
+
+*User notes in spaces (sample data): "last week" becomes a date filter, a note is saved into `travel`, and a later question pulls the open items together.*
+
 ## Other agents
 
 Each agent gets the same MCP tools. Hooks (session-start context, project space pinning, save reminders) are included where the agent supports them.
