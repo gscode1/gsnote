@@ -1,0 +1,12 @@
+{
+  "name": "gsnote",
+  "description": "gsnote agent memory for coding agents",
+  "owner": { "name": "gscode1" },
+  "plugins": [
+    {
+      "name": "gsnote",
+      "source": "./integrations/claude-code",
+      "description": "Agent memory MCP server and hooks for the gsnote agent instance"
+    }
+  ]
+}
