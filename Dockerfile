@@ -24,7 +24,6 @@ RUN set -eux; \
 
 COPY pyproject.toml README.md ./
 COPY app ./app
-COPY migrations ./migrations
 
 RUN pip install --no-cache-dir -e ".[server]"
 

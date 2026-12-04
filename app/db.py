@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 REINDEX_COMMAND = "python -m app.reindex"
 
-_MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
+_MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
 def _connect(db_path: str) -> sqlite3.Connection:
@@ -63,7 +63,7 @@ def cursor():
 
 
 def run_migrations() -> None:
-    """Idempotent migration runner: applies any .sql file in migrations/ not yet recorded."""
+    """Idempotent migration runner: applies any .sql file in app/migrations/ not yet recorded."""
     conn = get_conn()
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)"
