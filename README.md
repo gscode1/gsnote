@@ -14,7 +14,7 @@ Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas
 
 - **No LLM, no API keys.** Embeddings run locally (fastembed, `bge-large` by default). The only secrets are your own tokens.
 - **One SQLite file.** Vectors ([sqlite-vec](https://github.com/asg017/sqlite-vec)) and keywords (FTS5) in one database that is easy to back up and export.
-- **Works across agents and hosts.** Claude Code, Codex, opencode, pi and Antigravity share the same memory.
+- **Works across agents and machines.** It is a server, not a local file: Claude Code, Codex, opencode, pi and Antigravity on your laptop, desktop and remote dev boxes all read and write the same memory over HTTP. A gotcha learned on one machine shows up at the next session start on another.
 - **Why not `CLAUDE.md` or built-in memory?** `CLAUDE.md` is per-repo text you maintain by hand, and one agent reads it. gsnote is searchable, written by the agents themselves, shared across agents and hosts, and warns about near-duplicates when saving.
 
 ## Quick start
@@ -28,6 +28,10 @@ curl localhost:8001/ready   # 503 until the embedding model is loaded
 ```
 
 This starts two instances on localhost: `gsnote` (personal notes, `:8000`) and `memory` (agent memory, `:8001`), each with its own database and token. The first start downloads the embedding model (about 1.3 GB) once.
+
+### One memory for all your machines
+
+Run it once where every machine can reach it (a home server, a VPS, a Tailscale node) and point each machine at that URL instead of `localhost`. The ports are bound to localhost on purpose, so put a TLS reverse proxy or a private network in front (see [SECURITY.md](SECURITY.md)). The same repository maps to the same space on every machine, because the space comes from the `origin` remote, so a session on your desktop picks up what an agent saved on your laptop.
 
 ## Connect Claude Code
 
@@ -44,7 +48,7 @@ claude plugin marketplace add gscode1/gsnote
 claude plugin install gsnote@gsnote
 ```
 
-Claude Code asks for the agent URL once (`http://localhost:8001`, without `/mcp`). The token is never copied into Claude Code's config: the plugin reads it from `agent.env` through `gsnote mcp-headers`.
+Claude Code asks for the agent URL once (`http://localhost:8001`, without `/mcp`). The token is never copied into Claude Code's config: the plugin reads it from `agent.env` through `gsnote mcp-headers`. Repeat these steps on each machine, with the shared URL if you [run it centrally](#one-memory-for-all-your-machines).
 
 Already set up by hand? Run `claude mcp remove memory` and delete the gsnote hooks from `~/.claude/settings.json` first. Otherwise Claude Code ignores the plugin's server as a duplicate and the hooks run twice.
 
