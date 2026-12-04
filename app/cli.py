@@ -242,7 +242,7 @@ def _xdg(var: str, default: str) -> Path:
 def cmd_serve(args) -> None:
     """Run the server in this process. Settings come from the environment, so set it before importing the app."""
     agent = args.profile == "agent"
-    token = _config(argparse.Namespace(agent=agent, url=None, token=args.token))["token"]
+    token = _config(argparse.Namespace(agent=agent, url=None, token=None))["token"]
     if not token:
         env_file, key = ("agent.env", "GSNOTE_AGENT_TOKEN") if agent else ("notes.env", "API_TOKEN")
         raise CliError(f"no API token for the {args.profile} profile. Create one with:\n"
@@ -336,13 +336,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("mcp-headers", help="print the agent instance's MCP auth headers as JSON (for Claude Code)")
     p.set_defaults(func=cmd_mcp_headers)
 
-    p = sub.add_parser("serve", help="run the server on this machine (needs the server extra)")
+    p = sub.add_parser("serve", help="run the server on this machine (needs the server extra); token from the environment or the 0600 env file, never a flag (it would show in ps)")
     p.add_argument("--profile", choices=["notes", "agent"], default="notes",
                    help="notes: user notes (default); agent: coding-agent memory")
     p.add_argument("--port", type=int, help="default 8000 for notes, 8001 for agent")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--db", help="database file (default ~/.local/share/gsnote/<profile>.db; env DB_PATH)")
-    p.add_argument("--token", help="API token (default: notes API_TOKEN / notes.env, agent GSNOTE_AGENT_TOKEN / agent.env)")
     p.set_defaults(func=cmd_serve)
 
     return parser

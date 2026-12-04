@@ -81,3 +81,8 @@ def test_missing_server_extra(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "uvicorn", None)  # makes the import fail
     assert cli.main(["serve"]) == 1
     assert "gsnote[server] @ git+https://github.com/gscode1/gsnote" in capsys.readouterr().err
+
+
+def test_no_token_flag(capsys):
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["serve", "--token", "x"])  # would be visible in ps for the server's lifetime
