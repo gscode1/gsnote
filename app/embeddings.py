@@ -67,8 +67,12 @@ def _model():
 
 
 def model_ready() -> bool:
-    """True when requests will not wait on a model load (api provider, or local model in memory)."""
-    return get_settings().embedding_provider == "api" or _loaded_model is not None
+    """True when requests will not wait on a model load (api provider, or local model in memory).
+
+    Without warm-up nothing loads the model until a request arrives, so report ready rather than
+    keep the pod out of rotation forever."""
+    settings = get_settings()
+    return settings.embedding_provider == "api" or not settings.embedding_warmup or _loaded_model is not None
 
 
 def warm_up() -> None:

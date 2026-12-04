@@ -250,7 +250,9 @@ def test_ready_reports_model_state(monkeypatch):
     from app.main import app
 
     monkeypatch.setattr(embeddings, "_loaded_model", None)
+    monkeypatch.setattr(embeddings, "warm_up", lambda: None)  # keep the real model out of tests
     monkeypatch.setenv("EMBEDDING_PROVIDER", "local")
+    monkeypatch.setenv("EMBEDDING_WARMUP", "true")
     get_settings.cache_clear()
     with TestClient(app) as c:
         r = c.get("/ready")
@@ -300,3 +302,17 @@ def test_lifespan_starts_warm_up_only_for_local_provider(monkeypatch):
             pass
         time.sleep(0.1)
         assert len(calls) == expected
+
+
+def test_ready_without_warm_up(monkeypatch):
+    """Nothing loads the model before a request, so readiness must not wait for it."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    monkeypatch.setattr(embeddings, "_loaded_model", None)
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "local")
+    monkeypatch.setenv("EMBEDDING_WARMUP", "false")
+    get_settings.cache_clear()
+    with TestClient(app) as c:
+        assert c.get("/ready").status_code == 200

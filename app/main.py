@@ -10,10 +10,9 @@ from pydantic import BaseModel
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from app import stats
+from app import embeddings, stats
 from app.capture import capture_note, delete_note, import_notes
 from app.config import get_settings
-from app import embeddings
 from app.db import EmbeddingConfigMismatch, cursor, get_conn, run_migrations
 from app.mcp_server import new_session_manager
 from app.retrieval import search
