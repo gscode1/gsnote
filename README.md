@@ -6,9 +6,9 @@
 
 Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas are saved per git repository and loaded by every agent on every host at session start. The same server also keeps your personal notes. MCP, HTTP API and CLI.
 
-![demo](assets/demo.gif)
+![Claude Code sessions using gsnote agent memory](assets/demo.gif)
 
-*Monday: Claude Code saves a gotcha. Friday: a new session answers from memory.*
+*Real Claude Code sessions in this repository: a new session answers from project memory, the agent saves a decision on its own, and `gsnote stats` shows what is stored.*
 
 ## Why
 
