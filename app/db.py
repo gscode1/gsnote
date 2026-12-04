@@ -2,6 +2,7 @@ import logging
 import os
 import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,18 +42,24 @@ def get_conn() -> sqlite3.Connection:
     return _conn
 
 
+# One connection is shared by all threads, so a commit/rollback in one thread would end another
+# thread's half-done transaction. Hold this for the whole cursor() body.
+_write_lock = threading.RLock()
+
+
 @contextmanager
 def cursor():
-    conn = get_conn()
-    cur = conn.cursor()
-    try:
-        yield cur
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        cur.close()
+    with _write_lock:
+        conn = get_conn()
+        cur = conn.cursor()
+        try:
+            yield cur
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
 
 
 def run_migrations() -> None:
