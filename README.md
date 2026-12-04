@@ -4,9 +4,11 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Image](https://img.shields.io/badge/image-ghcr.io%2Fgscode1%2Fgsnote-blue)](https://github.com/gscode1/gsnote/pkgs/container/gsnote)
 
-Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas are saved per git repository and loaded at session start.
+Shared, self-hosted memory for coding agents. Decisions, conventions and gotchas are saved per git repository and loaded at session start. Works over MCP, with an HTTP API and CLI.
 
-**One memory across agents and machines:** gsnote is a server, so Claude Code, Codex, opencode, pi and Antigravity on your laptop, desktop and remote boxes all read and write the same memory over HTTP ([how](#one-memory-for-all-your-machines)). The same server also keeps your personal notes. MCP, HTTP API and CLI.
+**One memory across agents and machines:** gsnote is a server, so Claude Code, Codex, opencode, pi and Antigravity on your laptop, desktop and remote boxes all read and write the same memory over HTTP ([how](#one-memory-for-all-your-machines)).
+
+**Personal notes, kept separate:** an optional second instance with its own MCP server, database and token. No agent gets it unless you connect it, so you can keep your notes to one agent you trust, for example one running a local model.
 
 ![Claude Code sessions using gsnote agent memory](assets/demo.gif)
 
@@ -54,7 +56,7 @@ Claude Code asks for the agent URL once (`http://localhost:8001`, without `/mcp`
 
 Already set up by hand? Run `claude mcp remove memory` and delete the gsnote hooks from `~/.claude/settings.json` first. Otherwise Claude Code ignores the plugin's server as a duplicate and the hooks run twice.
 
-Personal notes, one command (`--scope user` makes it available in every project):
+Personal notes (optional): connect them only to the agents you want to read them. In Claude Code (`--scope user` makes it available in every project):
 
 ```bash
 claude mcp add --scope user --transport http gsnote http://localhost:8000/mcp \
