@@ -23,7 +23,7 @@ def test_eval_set_is_well_formed(path):
 
 
 def test_eval_sets_found():
-    assert {p.name for p in EVAL_SETS} >= {"eval_set.json", "eval_set_mixed.json"}
+    assert {p.name for p in EVAL_SETS} >= {"eval_set.json", "eval_set_mixed.json", "eval_set_agent.json"}
 
 
 def test_retrieval_metrics():

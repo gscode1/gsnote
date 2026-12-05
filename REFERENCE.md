@@ -208,4 +208,18 @@ Everything stays on your machine. The only outbound traffic is downloading the e
 
 ## Retrieval eval
 
-`uv run --extra dev python -m eval.run_eval` runs a small hand-made set (8 queries) against a temporary database with `bge-small-en-v1.5`, not the default `bge-large`, and takes a few seconds. Current result: hybrid recall@5 0.94 with the relevance gate on, and precision@5 no worse than keyword-only or vector-only. It is a regression check on a tiny set, not a benchmark.
+`uv run --extra dev python -m eval.run_eval [set] [--model small|large] [--sweep]` seeds a hand-made set into a temporary database and reports precision@5 of hybrid, keyword-only and vector-only ranking, recall@5 with the relevance gate on and off, MRR, and how many no-answer queries return nothing. It is a regression check on small sets, not a benchmark. The sets, all invented:
+
+- `eval/eval_set.json` (default): 12 generic notes, 8 queries.
+- `eval/eval_set_mixed.json`: 48 Polish and English notes, 52 queries, 10 of them without an answer.
+- `eval/eval_set_agent.json`: 40 English agent memories, 35 queries (7 without an answer, some hard negatives) and 20 labelled pairs for the `save_memory` duplicate check, scored at a range of thresholds.
+
+`--model` defaults to `bge-small-en-v1.5` (a few seconds); `--model large` is the default server model, the one the bge thresholds are set for. `--sweep` grids `RRF_K`, `RETRIEVAL_MIN_SIMILARITY` and `RETRIEVAL_RELATIVE_GAP`. A private set in the same JSON format works too; keep it out of the repository.
+
+Results on 2026-12-05:
+- `eval_set.json`, small: recall@5 0.94, MRR 0.85.
+- `eval_set_mixed.json`, small: recall@5 0.94, MRR 0.88.
+- `eval_set_agent.json`, large: recall@5 0.96, MRR 0.90.
+  - The gate never empties a no-answer query (0/7) at the default 0.45 floor. A floor of 0.55 empties 3/7 without losing recall, and a gap of 0.1 instead of 0.2 doubles the precision of returned results (0.38 to 0.71). `RRF_K` makes no difference.
+  - Duplicate pairs: the lowest same-fact pair scores 0.81 and the highest different pair 0.79. The 0.85 threshold flags 8 of 10 same-fact pairs with no false alarms.
+  - Hybrid precision@5 is 0.17 against 0.18 for vector-only, so the check that hybrid is never worse fails on this set: on two queries with two expected memories, keyword fusion pushed one of them out of the top 5.

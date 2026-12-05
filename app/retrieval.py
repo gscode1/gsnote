@@ -224,9 +224,10 @@ def _min_similarity(settings) -> float:
 def _duplicate_min_similarity(settings) -> float:
     """Document-to-document cosine above which two notes likely state the same fact.
 
-    Calibrated on a few pairs: a reworded duplicate and a superseding fact score ~0.88-0.91 with
-    bge-large-en and ~0.95 with multilingual-e5-large, while related but different facts stay
-    below ~0.72 (bge) and ~0.87 (e5). Unknown models get no default.
+    On the 20 labelled pairs in eval/eval_set_agent.json, bge-large-en scores reworded and
+    superseding facts from 0.81 and related but different facts up to 0.79, so 0.85 flags most
+    duplicates with no false alarms. multilingual-e5-large was checked on a few pairs only (~0.95
+    vs below ~0.87). Unknown models get no default.
     """
     if settings.duplicate_min_similarity is not None:
         return settings.duplicate_min_similarity

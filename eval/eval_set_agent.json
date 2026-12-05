@@ -1,0 +1,521 @@
+{
+  "description": "Invented English agent memories for a fictional map-tile service (tilecache), in the style save_memory produces. Includes hard negatives, no-answer queries and labelled duplicate pairs (a reworded or superseding fact counts as the same). No real data.",
+  "notes": [
+    {
+      "id": "a01",
+      "content": "Decision 2026-03-02: tilecache stores tiles in SQLite with one database file per zoom level, because a single file hit write-lock contention above 200 writes per second.",
+      "category": "decision"
+    },
+    {
+      "id": "a02",
+      "content": "Convention: every database migration in tilecache lives in tilecache/migrations as NNN_name.sql and runs at startup; never edit a migration that has shipped.",
+      "category": "convention"
+    },
+    {
+      "id": "a03",
+      "content": "Gotcha: the CI runner has no GPU, so tests that render vector tiles must be marked @pytest.mark.gpu and are skipped there.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a04",
+      "content": "Decision 2026-04-11: tilecache deploys go through a pull request in the infra repo that bumps the image tag; nobody runs kubectl apply by hand.",
+      "category": "decision"
+    },
+    {
+      "id": "a05",
+      "content": "Gotcha: Redis in staging evicts keys under memory pressure (allkeys-lru), so the rate limiter can reset during load tests.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a06",
+      "content": "Convention: HTTP handlers return errors as JSON with the fields code and message; never return a bare string body.",
+      "category": "convention"
+    },
+    {
+      "id": "a07",
+      "content": "Todo: replace the hand-written retry loop in the S3 uploader with the botocore retry config before the 2.0 release.",
+      "category": "todo"
+    },
+    {
+      "id": "a08",
+      "content": "Decision 2026-05-20: tile URLs use the /{z}/{x}/{y}.png scheme; the older ?tile= query form is kept only as a redirect until 2026-09-01.",
+      "category": "decision"
+    },
+    {
+      "id": "a09",
+      "content": "Gotcha: Pillow 11 changed the default PNG compression level, which broke the golden-image tests; save tiles with compress_level=6.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a10",
+      "content": "Prefer uv over pip and poetry for Python projects.",
+      "category": "preference"
+    },
+    {
+      "id": "a11",
+      "content": "Prefer small pull requests with one logical change each and imperative commit subjects.",
+      "category": "preference"
+    },
+    {
+      "id": "a12",
+      "content": "Convention: configuration comes only from environment variables read in tilecache/config.py; no YAML config files.",
+      "category": "convention"
+    },
+    {
+      "id": "a13",
+      "content": "Gotcha: the tile renderer leaks memory when a style references a missing font, so styles/fonts.txt must match the installed fonts.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a14",
+      "content": "Decision 2026-06-03: clients authenticate with a static bearer token each, stored hashed in the clients table; OAuth was rejected as too heavy for three internal clients.",
+      "category": "decision"
+    },
+    {
+      "id": "a15",
+      "content": "Todo: add a /metrics endpoint with the cache hit ratio and render latency histograms.",
+      "category": "todo"
+    },
+    {
+      "id": "a16",
+      "content": "Gotcha: macOS runners resolve localhost to ::1 first, so the integration tests must bind the test server to 127.0.0.1 explicitly.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a17",
+      "content": "Convention: log lines are structured JSON via structlog and include the tile coordinates as z, x and y fields.",
+      "category": "convention"
+    },
+    {
+      "id": "a18",
+      "content": "Decision 2026-07-14: cache entries expire after 30 days, to match the upstream OpenStreetMap data refresh cycle.",
+      "category": "decision"
+    },
+    {
+      "id": "a19",
+      "content": "Gotcha: the backup job must use sqlite3 .backup rather than copying the file, because a plain copy during writes produces a corrupt database.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a20",
+      "content": "Prefer pytest fixtures over unittest setUp methods, and plain assert statements over assertEqual.",
+      "category": "preference"
+    },
+    {
+      "id": "a21",
+      "content": "Todo: document the cache warm-up command in the README once its CLI flags are final.",
+      "category": "todo"
+    },
+    {
+      "id": "a22",
+      "content": "Decision 2026-08-02: the admin UI was dropped; operators use the CLI and the Grafana dashboards instead.",
+      "category": "decision"
+    },
+    {
+      "id": "a23",
+      "content": "Convention: public functions get type hints and a one-line docstring; comments explain why, not what.",
+      "category": "convention"
+    },
+    {
+      "id": "a24",
+      "content": "Gotcha: Docker builds on Apple Silicon need --platform linux/amd64 for the production image, because the GDAL wheel has no arm64 build.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a25",
+      "content": "Decision 2026-09-09: rate limiting is 100 tile requests per second per client, enforced in Redis with a sliding window.",
+      "category": "decision"
+    },
+    {
+      "id": "a26",
+      "content": "Todo: remove the ?tile= redirect after 2026-09-01.",
+      "category": "todo"
+    },
+    {
+      "id": "a27",
+      "content": "Gotcha: tile expiry timestamps are stored in UTC but the dashboard shows local time, which confused on-call twice.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a28",
+      "content": "Prefer short, direct answers; give more detail only when asked.",
+      "category": "preference"
+    },
+    {
+      "id": "a29",
+      "content": "Convention: feature branches start from a fresh origin/main and are named feat/<topic> or fix/<topic>.",
+      "category": "convention"
+    },
+    {
+      "id": "a30",
+      "content": "Decision 2026-10-01: vector tiles are generated offline with tippecanoe and served as static files, not rendered on request.",
+      "category": "decision"
+    },
+    {
+      "id": "a31",
+      "content": "Gotcha: tippecanoe drops road features at low zoom unless --drop-densest-as-needed is replaced by --coalesce-densest-as-needed for the road layer.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a32",
+      "content": "Todo: load-test the sliding-window rate limiter at twice the expected peak before enabling it for all clients.",
+      "category": "todo"
+    },
+    {
+      "id": "a33",
+      "content": "Convention: secrets live in the cluster's sealed secrets; never commit .env files or tokens.",
+      "category": "convention"
+    },
+    {
+      "id": "a34",
+      "content": "Decision 2026-10-20: Python 3.13 is the minimum version; 3.12 support was dropped with the 2.0 release.",
+      "category": "decision"
+    },
+    {
+      "id": "a35",
+      "content": "Gotcha: the tile backup bucket is in eu-central-1, and uploads from the us-east cluster time out unless the regional S3 endpoint is set.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a36",
+      "content": "Decision 2026-11-05: the on-call rotation is weekly, with handover on Monday at 10:00 Warsaw time.",
+      "category": "decision"
+    },
+    {
+      "id": "a37",
+      "content": "Decision 2026-02-10: the first tilecache prototype stores tiles as plain PNG files in a directory tree.",
+      "category": "decision"
+    },
+    {
+      "id": "a38",
+      "content": "Gotcha: Redis in production runs with noeviction, so a full Redis makes writes fail instead of dropping keys.",
+      "category": "gotcha"
+    },
+    {
+      "id": "a39",
+      "content": "Todo: decide whether satellite tiles, which change less often, should keep the 30-day expiry.",
+      "category": "todo"
+    },
+    {
+      "id": "a40",
+      "content": "Convention: golden-image tests live in tests/golden and are regenerated with make golden, never by hand.",
+      "category": "convention"
+    }
+  ],
+  "queries": [
+    {
+      "query": "how are tiles stored now?",
+      "expected_ids": [
+        "a01"
+      ],
+      "note": "a37 is the superseded prototype: a hard negative"
+    },
+    {
+      "query": "can I edit an old migration file?",
+      "expected_ids": [
+        "a02"
+      ]
+    },
+    {
+      "query": "why are the rendering tests skipped in CI?",
+      "expected_ids": [
+        "a03"
+      ]
+    },
+    {
+      "query": "how do I deploy a new version of tilecache?",
+      "expected_ids": [
+        "a04"
+      ]
+    },
+    {
+      "query": "the rate limiter resets during load tests in staging",
+      "expected_ids": [
+        "a05"
+      ]
+    },
+    {
+      "query": "what format should API error responses use?",
+      "expected_ids": [
+        "a06"
+      ]
+    },
+    {
+      "query": "what is the URL scheme for tiles?",
+      "expected_ids": [
+        "a08",
+        "a26"
+      ]
+    },
+    {
+      "query": "golden image tests fail after upgrading Pillow",
+      "expected_ids": [
+        "a09",
+        "a40"
+      ]
+    },
+    {
+      "query": "pip or poetry for a new Python package?",
+      "expected_ids": [
+        "a10"
+      ]
+    },
+    {
+      "query": "should I add a YAML file for the new settings?",
+      "expected_ids": [
+        "a12"
+      ],
+      "note": "no lexical overlap with 'environment variables'"
+    },
+    {
+      "query": "the renderer's memory keeps growing",
+      "expected_ids": [
+        "a13"
+      ]
+    },
+    {
+      "query": "how do clients log in? should we add OAuth?",
+      "expected_ids": [
+        "a14"
+      ]
+    },
+    {
+      "query": "integration tests fail on a Mac with connection refused",
+      "expected_ids": [
+        "a16"
+      ]
+    },
+    {
+      "query": "how should I format log output?",
+      "expected_ids": [
+        "a17"
+      ]
+    },
+    {
+      "query": "how long do cached tiles live?",
+      "expected_ids": [
+        "a18",
+        "a39"
+      ]
+    },
+    {
+      "query": "how do I back up the tile database safely?",
+      "expected_ids": [
+        "a19"
+      ]
+    },
+    {
+      "query": "is there an admin web interface?",
+      "expected_ids": [
+        "a22"
+      ]
+    },
+    {
+      "query": "docker image build fails on an M1 Mac",
+      "expected_ids": [
+        "a24"
+      ],
+      "note": "no lexical overlap with 'Apple Silicon'"
+    },
+    {
+      "query": "what is the request limit per client?",
+      "expected_ids": [
+        "a25",
+        "a32"
+      ]
+    },
+    {
+      "query": "the dashboard shows the wrong expiry time",
+      "expected_ids": [
+        "a27"
+      ]
+    },
+    {
+      "query": "how are vector tiles produced?",
+      "expected_ids": [
+        "a30",
+        "a31"
+      ]
+    },
+    {
+      "query": "roads disappear at low zoom levels",
+      "expected_ids": [
+        "a31"
+      ]
+    },
+    {
+      "query": "where do I put the API token for the cluster?",
+      "expected_ids": [
+        "a33"
+      ]
+    },
+    {
+      "query": "which Python version do we support?",
+      "expected_ids": [
+        "a34"
+      ]
+    },
+    {
+      "query": "S3 upload times out from the US cluster",
+      "expected_ids": [
+        "a35"
+      ]
+    },
+    {
+      "query": "when is the on-call handover?",
+      "expected_ids": [
+        "a36"
+      ]
+    },
+    {
+      "query": "what happens when Redis is full in production?",
+      "expected_ids": [
+        "a38"
+      ],
+      "note": "a05 (staging eviction) is a hard negative"
+    },
+    {
+      "query": "how should I name my branch?",
+      "expected_ids": [
+        "a29"
+      ]
+    },
+    {
+      "query": "which CDN sits in front of tilecache?",
+      "expected_ids": [],
+      "note": "no answer"
+    },
+    {
+      "query": "how do we handle GDPR deletion requests?",
+      "expected_ids": [],
+      "note": "no answer"
+    },
+    {
+      "query": "what is the on-call pager phone number?",
+      "expected_ids": [],
+      "note": "no answer; a36 is on-call but does not say"
+    },
+    {
+      "query": "which Postgres version runs in production?",
+      "expected_ids": [],
+      "note": "no answer; tilecache uses SQLite"
+    },
+    {
+      "query": "how do I rotate the TLS certificate?",
+      "expected_ids": [],
+      "note": "no answer"
+    },
+    {
+      "query": "what is the cloud budget this quarter?",
+      "expected_ids": [],
+      "note": "no answer"
+    },
+    {
+      "query": "who reviews pull requests in the mobile app team?",
+      "expected_ids": [],
+      "note": "no answer"
+    }
+  ],
+  "duplicates": [
+    {
+      "a": "Decision 2026-04-11: tilecache deploys go through a pull request in the infra repo that bumps the image tag.",
+      "b": "To deploy tilecache, open a PR in the infra repo that bumps the image tag; no manual kubectl apply.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-09-09: rate limiting is 100 tile requests per second per client, enforced in Redis.",
+      "b": "Decision 2026-11-20: the rate limit is now 200 tile requests per second per client, still enforced in Redis.",
+      "same": true
+    },
+    {
+      "a": "Cache entries expire after 30 days.",
+      "b": "Tiles stay in the cache for 30 days before they expire.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-10-20: Python 3.13 is the minimum supported version.",
+      "b": "Decision 2026-12-01: the minimum supported Python version is now 3.14.",
+      "same": true
+    },
+    {
+      "a": "Prefer uv over pip for Python projects.",
+      "b": "Use uv rather than pip when working on Python code.",
+      "same": true
+    },
+    {
+      "a": "Gotcha: macOS runners resolve localhost to ::1 first, so bind the test server to 127.0.0.1.",
+      "b": "On macOS, localhost resolves to IPv6 ::1 first; integration tests must bind 127.0.0.1.",
+      "same": true
+    },
+    {
+      "a": "Convention: log lines are structured JSON via structlog.",
+      "b": "All logging goes through structlog and emits JSON lines.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-08-02: the admin UI was dropped; operators use the CLI and Grafana.",
+      "b": "There is no admin web UI any more: operators work through the CLI and the Grafana dashboards.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-11-05: the on-call rotation is weekly, with handover on Monday at 10:00.",
+      "b": "Decision 2026-12-01: on-call handover moved to Tuesday at 09:00; the rotation stays weekly.",
+      "same": true
+    },
+    {
+      "a": "Convention: secrets live in sealed secrets; never commit .env files.",
+      "b": "Never commit tokens or .env files; secrets go into the cluster's sealed secrets.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-09-09: rate limiting is 100 tile requests per second per client, enforced in Redis.",
+      "b": "Gotcha: Redis in staging evicts keys under memory pressure, so the rate limiter can reset.",
+      "same": false
+    },
+    {
+      "a": "Cache entries expire after 30 days.",
+      "b": "Todo: decide whether satellite tiles should keep the 30-day expiry.",
+      "same": false
+    },
+    {
+      "a": "Gotcha: Redis in staging evicts keys under memory pressure (allkeys-lru).",
+      "b": "Gotcha: Redis in production runs with noeviction, so a full Redis makes writes fail.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-05-20: tile URLs use the /{z}/{x}/{y}.png scheme.",
+      "b": "Todo: remove the ?tile= redirect after 2026-09-01.",
+      "same": false
+    },
+    {
+      "a": "Prefer uv over pip for Python projects.",
+      "b": "Prefer pytest fixtures over unittest setUp methods.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-03-02: tilecache stores tiles in SQLite, one database file per zoom level.",
+      "b": "Gotcha: the backup job must use sqlite3 .backup rather than copying the database file.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-10-01: vector tiles are generated offline with tippecanoe and served as static files.",
+      "b": "Gotcha: tippecanoe drops road features at low zoom unless --coalesce-densest-as-needed is used.",
+      "same": false
+    },
+    {
+      "a": "Convention: golden-image tests live in tests/golden and are regenerated with make golden.",
+      "b": "Gotcha: Pillow 11 changed the default PNG compression; save golden-image tiles with compress_level=6.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-10-20: Python 3.13 is the minimum supported version.",
+      "b": "CI runs the test suite on Python 3.13 and 3.14.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-04-11: deploys go through an image-tag bump PR in the infra repo.",
+      "b": "Gotcha: Docker builds on Apple Silicon need --platform linux/amd64 for the production image.",
+      "same": false
+    }
+  ]
+}
