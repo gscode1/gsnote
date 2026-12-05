@@ -104,8 +104,8 @@ class SearchResponse(BaseModel):
 @app.get("/search", response_model=SearchResponse, dependencies=[Depends(require_api_token)])
 def search_endpoint(
     q: str | None = None,
-    space: str | None = None,
-    category: str | None = None,
+    space: list[str] | None = Query(None),  # repeat to match any of several
+    category: list[str] | None = Query(None),
     since: str | None = None,
     until: str | None = None,
     top_k: int | None = None,

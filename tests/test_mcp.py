@@ -299,6 +299,23 @@ def test_save_memory_lists_similar_in_same_space_only():
     assert set(again["similar"][0]) == {"id", "date", "content"}
 
 
+def test_search_memory_in_a_project_space_includes_global(monkeypatch):
+    proj = mcp_server.save_memory("Deploy with Argo CD", space="proj")
+    pref = mcp_server.save_memory("Prefer Argo CD over manual kubectl", space="global")
+    mcp_server.save_memory("Argo CD runs in another repo too", space="other")
+    monkeypatch.setenv("GSNOTE_PROFILE", "agent")
+    get_settings.cache_clear()
+
+    def found(space):
+        return {n["id"] for n in mcp_server.search_notes("Argo CD", space=space, broad=True)["notes"]}
+
+    assert found("proj") == {proj["id"], pref["id"]}
+    assert found("global") == {pref["id"]}
+    monkeypatch.setenv("GSNOTE_PROFILE", "notes")  # user notes keep a single space
+    get_settings.cache_clear()
+    assert found("proj") == {proj["id"]}
+
+
 def test_save_memory_supersedes_replaces_in_one_step():
     old = mcp_server.save_memory(FACT, space="proj")
     other = mcp_server.save_memory("Project skills live in .agents/skills.", space="proj")

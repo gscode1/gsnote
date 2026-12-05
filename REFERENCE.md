@@ -32,7 +32,7 @@ A second instance started with `GSNOTE_PROFILE=agent` serves project memory for 
 | Tool | What it does |
 |---|---|
 | `save_memory` | Save a memory (`content`, `space`, optional `category`: `decision`, `convention`, `gotcha`, `todo` or `preference`; optional `supersedes`: ids of memories in the same space that it replaces, deleted in the same transaction). Lists close existing memories as `similar` (see `DUPLICATE_MIN_SIMILARITY`) |
-| `search_memory` | Same as `search_notes` |
+| `search_memory` | Same as `search_notes`, except that searching a project space also returns `global` memories |
 | `list_spaces` | List spaces with note counts |
 | `delete_memory` | Permanently delete a memory by id |
 
@@ -119,7 +119,7 @@ All routes except `/health` and `/ready` need `Authorization: Bearer $API_TOKEN`
 | `GET /health` | Liveness (no auth) |
 | `GET /ready` | Readiness (no auth): 200 once the embedding model is loaded, 503 while it loads |
 | `POST /capture` | Save a note: `{content, space?, category?, source?}` |
-| `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k` (1–50), `broad` (`true` skips the relevance gate) |
+| `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k` (1–50), `broad` (`true` skips the relevance gate). Repeat `space` or `category` to match any of several |
 | `GET /spaces` | Spaces with counts |
 | `GET /stats` | Usage and search-quality stats: `days` (1–90, default 30), `space` |
 | `DELETE /notes/{id}` | Delete a note |

@@ -163,6 +163,9 @@ def search_notes(
 ) -> dict[str, Any]:
     """Search notes by meaning and keywords. Without a query, list matching notes newest first. Returns today's date and timezone."""
     try:
+        if space and get_settings().profile == "agent" and spaces.normalize_space(space) != spaces.GLOBAL_SPACE:
+            # The hooks pin searches to the project space; cross-project preferences apply there too.
+            space = [space, spaces.GLOBAL_SPACE]
         notes = search(query, space=space, category=category, since=since, until=until, top_k=limit,
                        gate=False if broad else None, caller="mcp")
     except (ValueError, EmbeddingConfigMismatch) as e:
@@ -207,7 +210,8 @@ def build_server(profile: str) -> MCPServer:
         server.add_tool(save_memory, title="Save memory", annotations=_SAVE)
         server.add_tool(search_notes, name="search_memory", title="Search memory", annotations=_READ,
                         description="Search project memory by meaning and keywords. Without a query, list "
-                                    "matching memories newest first. Returns today's date and timezone.")
+                                    "matching memories newest first. A project space includes `global` "
+                                    "memories. Returns today's date and timezone.")
         server.add_tool(list_spaces, title="List spaces", annotations=_READ)
         server.add_tool(delete_memory, title="Delete memory", annotations=_DELETE)
     else:

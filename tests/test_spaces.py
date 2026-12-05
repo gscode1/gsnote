@@ -17,8 +17,8 @@ def test_normalize_space():
 def test_space_filter_sql():
     assert Filters().sql() == ("", [])
     assert not Filters()
-    assert Filters(space="work").sql() == (" AND space = ?", ["work"])
-    assert Filters(space="work").sql(alias="n") == (" AND n.space = ?", ["work"])
+    assert Filters(spaces=("work",)).sql() == (" AND space = ?", ["work"])
+    assert Filters(spaces=("work",)).sql(alias="n") == (" AND n.space = ?", ["work"])
 
 
 def test_list_spaces_counts_sorted():

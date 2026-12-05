@@ -37,11 +37,16 @@ def record_search(caller: str, query: str | None, filters, broad: bool, results:
             cur.execute(
                 "INSERT INTO search_log (at, caller, space, category, has_query, broad, returned, top_similarity)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (_iso(_now()), caller, filters.space, filters.category, int(has_query), int(broad),
+                (_iso(_now()), caller, _first(filters.spaces), _first(filters.categories), int(has_query), int(broad),
                  len(results), max(sims) if sims else None),
             )
     except Exception:
         logger.exception("search stats logging failed")
+
+
+def _first(values: tuple[str, ...] | None) -> str | None:
+    # A search over several spaces (project + global) is counted for the first, the project.
+    return values[0] if values else None
 
 
 def record_save(space: str, similar: int) -> None:

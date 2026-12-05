@@ -193,3 +193,13 @@ def test_api_search_invalid_input_422(client):
     assert client.get("/search", params={"since": "nope"}).status_code == 422
     assert client.get("/search", params={"since": "2026-03-06", "until": "2026-03-05"}).status_code == 422
     assert client.get("/search", params={"space": "!!"}).status_code == 422
+
+
+def test_several_spaces_and_categories_match_any(client):
+    work = note("alpha plan", space="work", category="task")
+    home = note("alpha trip", space="home", category="idea")
+    note("alpha misc", space="other", category="task")
+    assert set(ids(query="alpha", space=["work", "home"], gate=False)) == {work, home}
+    assert set(ids(space=["work", "home"], category=["idea", "gotcha"])) == {home}
+    resp = client.get("/search", params=[("space", "work"), ("space", "Home")])
+    assert {n["id"] for n in resp.json()["notes"]} == {work, home}
