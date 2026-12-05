@@ -42,7 +42,7 @@ Saving (save_memory):
 - Save on your own initiative when work settles a decision, convention, gotcha or open todo that a future session in this repository would need.
 - Never save chit-chat, code, logs, secrets, or what the code or git history already holds.
 - One self-contained fact per memory: names and absolute dates, not "this" or "today".
-- Search first; skip duplicates. When a memory is superseded, save the new one and delete the old one.
+- Search first; skip duplicates. When a memory replaces older ones, pass their ids in `supersedes`.
 - Space: the project space given in the session context. Use "global" only for the user's cross-project preferences.
 - When the user asks to note something for themselves, use their notes tools (save_note), not this server.
 
@@ -98,6 +98,10 @@ def save_memory(
     category: Annotated[
         str, Field(description="decision, convention, gotcha, todo or preference.")
     ] = "decision",
+    supersedes: Annotated[
+        list[str] | None,
+        Field(description="Ids of memories in the same space that this one replaces; they are deleted."),
+    ] = None,
 ) -> dict[str, Any]:
     """Save one memory for future sessions in this project. Search first to avoid duplicates.
     If the result lists `similar`, delete whichever memory is redundant or superseded."""
@@ -106,7 +110,7 @@ def save_memory(
             raise ValueError('Use the project space from the session context (or "global"), not "default"')
     except ValueError as e:
         raise ToolError(str(e)) from e
-    out = _save(content, source="agent", space=space, category=category)
+    out = _save(content, source="agent", space=space, category=category, supersedes=supersedes)
     try:
         similar = similar_notes(out["id"], out["space"])
     except Exception:  # the memory is saved; failing here would make the agent retry and duplicate it
@@ -123,12 +127,16 @@ def _truncate(text: str) -> str:
     return text if len(text) <= SIMILAR_CHARS else text[:SIMILAR_CHARS - 1].rstrip() + "…"
 
 
-def _save(content: str, *, source: str, space: str, category: str) -> dict[str, Any]:
+def _save(content: str, *, source: str, space: str, category: str,
+          supersedes: list[str] | None = None) -> dict[str, Any]:
     try:
-        note = capture.capture_note(content, source=source, space=space, category=category)
+        note = capture.capture_note(content, source=source, space=space, category=category, supersedes=supersedes)
     except (ValueError, EmbeddingConfigMismatch) as e:  # ToolError text reaches the calling LLM; other exceptions are masked
         raise ToolError(str(e)) from e
-    return _present(note)
+    out = _present(note)
+    if "superseded" in note:
+        out["superseded"] = note["superseded"]
+    return out
 
 
 def search_notes(
