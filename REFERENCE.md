@@ -78,11 +78,13 @@ For an instance run with `GSNOTE_PROFILE=agent`, `gsnote hook <event>` gives cod
 GSNOTE_AGENT_URL=https://memory.example.com
 GSNOTE_AGENT_TOKEN=<token>
 # GSNOTE_AGENT_MCP_NAME=memory   # the name you connect the MCP server under
+# GSNOTE_AGENT_PROMPT_MIN_SIMILARITY=0.6   # user-prompt-submit hook, see below
 ```
 
 | Hook | What it does |
 |---|---|
-| `session-start` | Tells the agent its [project space](#cli) and lists up to 15 memories there and 5 in `global` (conventions, gotchas and preferences first, then the newest) and counts the rest |
+| `session-start` | Tells the agent its [project space](#cli) and lists up to 15 memories there and 5 in `global` (conventions, gotchas and preferences first, however old, then the newest) and counts the rest |
+| `user-prompt-submit` | Searches the project space and `global` with the prompt and adds those of the 3 closest memories that the session has not been shown yet and that reach a cosine similarity of `GSNOTE_AGENT_PROMPT_MIN_SIMILARITY` (default `0.6`, set for `bge-large-en-v1.5`; stricter than the search gate, because the agent did not ask). Skips prompts under 12 characters and slash commands. The prompt goes to your agent memory server in a request body; it is not stored or logged there. Claude Code only for now |
 | `pre-tool-use` | Sets `space` of `save_memory`/`search_memory` to the project space (`global` is left alone). Needs only git |
 | `stop` | Asks the agent to save what the work settled: once after each new commit (any `HEAD` change, so a pull or checkout counts too) unless it saved since, otherwise after 30 minutes without a save or reminder |
 
@@ -99,6 +101,7 @@ claude mcp add --scope user --transport http memory https://memory.example.com/m
 {
   "hooks": {
     "SessionStart": [{"hooks": [{"type": "command", "command": "gsnote hook session-start", "timeout": 10}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "gsnote hook user-prompt-submit", "timeout": 10}]}],
     "PreToolUse": [{"matcher": "mcp__memory__(save|search)_memory",
                     "hooks": [{"type": "command", "command": "gsnote hook pre-tool-use", "timeout": 10}]}],
     "Stop": [{"hooks": [{"type": "command", "command": "gsnote hook stop", "timeout": 10}]}]
@@ -120,6 +123,7 @@ All routes except `/health` and `/ready` need `Authorization: Bearer $API_TOKEN`
 | `GET /ready` | Readiness (no auth): 200 once the embedding model is loaded, 503 while it loads |
 | `POST /capture` | Save a note: `{content, space?, category?, source?}` |
 | `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k` (1–50), `broad` (`true` skips the relevance gate). Repeat `space` or `category` to match any of several |
+| `POST /search` | Same as `GET /search`, with a JSON body (`space` and `category` as lists), so the query stays out of URLs and access logs. The `user-prompt-submit` hook uses it |
 | `GET /spaces` | Spaces with counts |
 | `GET /stats` | Usage and search-quality stats: `days` (1–90, default 30), `space` |
 | `DELETE /notes/{id}` | Delete a note |

@@ -119,6 +119,23 @@ def search_endpoint(
     return {"notes": notes}
 
 
+class SearchRequest(BaseModel):
+    q: str | None = None
+    space: list[str] | None = None
+    category: list[str] | None = None
+    since: str | None = None
+    until: str | None = None
+    top_k: int | None = None
+    broad: bool = False
+
+
+@app.post("/search", response_model=SearchResponse, dependencies=[Depends(require_api_token)])
+def search_post_endpoint(req: SearchRequest):
+    # GET /search with the query in the body instead: URLs end up in access logs, and the prompt
+    # hook sends whole user prompts.
+    return search_endpoint(**req.model_dump())
+
+
 @app.get("/spaces", dependencies=[Depends(require_api_token)])
 def spaces_endpoint():
     return list_spaces()

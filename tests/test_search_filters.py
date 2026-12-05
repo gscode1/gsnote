@@ -203,3 +203,6 @@ def test_several_spaces_and_categories_match_any(client):
     assert set(ids(space=["work", "home"], category=["idea", "gotcha"])) == {home}
     resp = client.get("/search", params=[("space", "work"), ("space", "Home")])
     assert {n["id"] for n in resp.json()["notes"]} == {work, home}
+    resp = client.post("/search", json={"q": "alpha", "space": ["work", "home"], "broad": True})
+    assert {n["id"] for n in resp.json()["notes"]} == {work, home}
+    assert client.post("/search", json={"space": ["!!"]}).status_code == 422

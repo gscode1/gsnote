@@ -3,6 +3,9 @@
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "command -v gsnote >/dev/null 2>&1 || exit 0; exec gsnote hook session-start", "timeout": 10}]}
     ],
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "command -v gsnote >/dev/null 2>&1 || exit 0; exec gsnote hook user-prompt-submit", "timeout": 10}]}
+    ],
     "PreToolUse": [
       {"matcher": "mcp__plugin_gsnote_memory__(save|search)_memory",
        "hooks": [{"type": "command", "command": "command -v gsnote >/dev/null 2>&1 || exit 0; exec gsnote hook pre-tool-use", "timeout": 10}]}

@@ -6,6 +6,7 @@ on stdin and print at most one JSON reply. They fail open: any error means no ou
 server or a bug never blocks the agent. Stdlib only.
 
 - session-start: tell the agent its project space and show its key memories.
+- user-prompt-submit: add the few memories closest to the prompt that the agent has not been shown yet.
 - pre-tool-use: pin save_memory/search_memory to the project space (git only, no network).
 - stop: after a commit (or a while without one), remind the agent to save what the work settled.
 """
@@ -26,7 +27,13 @@ TIMEOUT = 3  # seconds per request; hooks must not stall the agent
 REMIND_EVERY = 30 * 60  # seconds between Stop reminders when nothing was committed
 STATE_TTL = 7 * 24 * 60 * 60
 SHOWN_PROJECT, SHOWN_GLOBAL = 15, 5
-FETCH = 50  # newest notes pulled per space (the server's top_k ceiling), then ranked here
+PROMPT_SHOWN = 3  # memories added per prompt
+PROMPT_MIN_CHARS = 12  # "yes", "go on": nothing to search for
+PROMPT_MAX_CHARS = 2000  # a pasted log would only slow the embedding down
+# Stricter than the server's gate: unasked context must be clearly relevant (the agent can still
+# search). On eval/eval_set.json with bge-large-en-v1.5 it keeps 5 of 11 relevant hits and 1 of 29
+# others; other models need their own value (GSNOTE_AGENT_PROMPT_MIN_SIMILARITY).
+PROMPT_MIN_SIMILARITY = 0.6
 PLUGIN_SERVER = "plugin_gsnote_memory"  # how Claude Code names the MCP server of the bundled plugin
 DURABLE = ("convention", "gotcha", "preference")  # outlive the task that produced them
 
@@ -57,8 +64,41 @@ def session_start(payload: dict) -> dict | None:
         _update_state(payload, started=time.time(), head=head_commit(payload.get("cwd") or "."))
     lines = [f"Project memory space: {space}. Save lasting decisions, conventions and gotchas with save_memory."]
     counts = _counts()
-    lines += _listing(space, SHOWN_PROJECT, counts) + _listing("global", SHOWN_GLOBAL, counts)
+    shown = []
+    for name, limit in ((space, SHOWN_PROJECT), ("global", SHOWN_GLOBAL)):
+        notes, total = _listing(name, limit)
+        shown += [n["id"] for n in notes]
+        lines += [_line(n) for n in notes]
+        if (more := max(counts.get(name, 0), total) - len(notes)) > 0:
+            lines.append(f"{more} more in {name}: use search_memory.")
+    # Also on resume/compact: the context the prompt hook deduplicates against starts over.
+    _update_state(payload, shown=shown)
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(lines)}}
+
+
+def user_prompt_submit(payload: dict) -> dict | None:
+    prompt = (payload.get("prompt") or "").strip()
+    if len(prompt) < PROMPT_MIN_CHARS or prompt.startswith("/"):
+        return None
+    space = project_space(payload.get("cwd") or ".")
+    url, token = _config()
+    if space is None or not url or not token:
+        return None
+    shown = _read_state(payload).get("shown", [])
+    # Only the closest few, gated: when they were shown already, digging deeper would add noise.
+    try:
+        notes = _request("POST", "/search", base_url=url, token=token, timeout=TIMEOUT,  # POST: keep prompts out of URLs
+                         body={"q": prompt[:PROMPT_MAX_CHARS], "space": [space, "global"],
+                               "top_k": PROMPT_SHOWN})["notes"]
+    except CliError:
+        return None
+    floor = float(_settings().get("GSNOTE_AGENT_PROMPT_MIN_SIMILARITY") or PROMPT_MIN_SIMILARITY)
+    new = [n for n in notes if n["id"] not in shown and (n.get("similarity") or 0) >= floor]
+    if not new:
+        return None
+    _update_state(payload, shown=shown + [n["id"] for n in new])
+    lines = ["Memories that may bear on this prompt:"] + [_line(n) for n in new]
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n".join(lines)}}
 
 
 def pre_tool_use(payload: dict) -> dict | None:
@@ -93,7 +133,7 @@ def stop(payload: dict) -> dict | None:
     now = time.time()
     head = head_commit(payload.get("cwd") or ".")
     state = _read_state(payload)
-    if not state:  # session predates the hooks: start the clock now
+    if "started" not in state:  # session predates the hooks: start the clock now
         _update_state(payload, started=now, head=head)
         return None
     # A commit is when work settles, so remind once per new HEAD since the last save or reminder;
@@ -110,7 +150,8 @@ def stop(payload: dict) -> dict | None:
                       "save_memory (search first). Don't save what the commit did. Otherwise just stop."}
 
 
-HANDLERS = {"session-start": session_start, "pre-tool-use": pre_tool_use, "stop": stop}
+HANDLERS = {"session-start": session_start, "user-prompt-submit": user_prompt_submit,
+            "pre-tool-use": pre_tool_use, "stop": stop}
 
 
 def _counts() -> dict[str, int]:
@@ -125,26 +166,29 @@ def _counts() -> dict[str, int]:
         return {}
 
 
-def _listing(space: str, limit: int, counts: dict[str, int]) -> list[str]:
-    """Memories of a space as one line each, durable categories first, then newest; empty if unreachable.
+def _listing(space: str, limit: int) -> tuple[list[dict], int]:
+    """Up to `limit` memories of a space, durable categories first, then newest; and how many the
+    server returned in all (a floor for the count when /spaces is unavailable). Empty if unreachable.
 
-    One request per space: durable notes are picked from the newest FETCH, so they are not lost
-    behind newer decisions and todos (the sort is stable, so each group stays newest first).
+    Durable memories are fetched on their own, so a run of newer decisions and todos cannot push
+    an old convention or gotcha out of the listing.
     """
     url, token = _config()
     if not url or not token:
-        return []
+        return [], 0
     try:
-        notes = _request("GET", "/search", base_url=url, token=token,
-                         params={"space": space, "top_k": FETCH}, timeout=TIMEOUT)["notes"]
+        durable, newest = (_request("GET", "/search", base_url=url, token=token, timeout=TIMEOUT,
+                                    params={"space": space, "top_k": limit, **extra})["notes"]
+                           for extra in ({"category": list(DURABLE)}, {}))
     except CliError:
-        return []
-    shown = sorted(notes, key=lambda n: n["category"] not in DURABLE)[:limit]
-    lines = [f"- {n['created_at'][:10]} [{space}/{n['category']}] {n['content']}" for n in shown]
-    more = max(counts.get(space, 0), len(notes)) - len(shown)
-    if more > 0:
-        lines.append(f"{more} more in {space}: use search_memory.")
-    return lines
+        return [], 0
+    seen = {n["id"] for n in durable}
+    notes = durable + [n for n in newest if n["id"] not in seen]
+    return notes[:limit], len(notes)
+
+
+def _line(note: dict) -> str:
+    return f"- {note['created_at'][:10]} [{note['space']}/{note['category']}] {note['content']}"
 
 
 def _config() -> tuple[str, str]:
@@ -177,12 +221,12 @@ def _read_state(payload: dict) -> dict:
         return {}
 
 
-def _update_state(payload: dict, **times: float) -> None:
+def _update_state(payload: dict, **values) -> None:
     path = _state_file(payload)
     if path is None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({**_read_state(payload), **times}))
+    path.write_text(json.dumps({**_read_state(payload), **values}))
 
 
 def _prune_state() -> None:

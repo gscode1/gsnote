@@ -21,7 +21,7 @@ def _request(method: str, path: str, *, base_url: str, token: str | None,
              body: dict | None = None, params: dict | None = None, timeout: float | None = None):
     url = base_url.rstrip("/") + path
     if params:
-        url += "?" + urlencode({k: v for k, v in params.items() if v is not None})
+        url += "?" + urlencode({k: v for k, v in params.items() if v is not None}, doseq=True)
     headers = {"Accept": "application/json"}
     data = None
     if body is not None:
@@ -328,7 +328,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_project_space)
 
     p = sub.add_parser("hook", help="coding-agent hook for agent memory (reads the hook JSON on stdin)")
-    p.add_argument("event", choices=["session-start", "pre-tool-use", "stop"])
+    p.add_argument("event", choices=["session-start", "user-prompt-submit", "pre-tool-use", "stop"])
     p.add_argument("--format", choices=["claude", "agy"], default="claude",
                    help="hook JSON dialect: claude (Claude Code, Codex) or agy (Antigravity CLI)")
     p.set_defaults(func=cmd_hook)
