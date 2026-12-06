@@ -23,6 +23,7 @@ function hook(event: string, payload: object): Promise<any> {
 				resolve(null);
 			}
 		});
+		child.stdin.on("error", () => {}); // EPIPE if gsnote exits before reading; "close" still resolves
 		child.stdin.end(JSON.stringify(payload));
 	});
 }
