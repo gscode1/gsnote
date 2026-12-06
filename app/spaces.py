@@ -4,7 +4,7 @@ Each note belongs to a space. A space is just a name — using it creates it imp
 """
 import re
 
-from app.db import cursor, get_conn
+from app.db import cursor, reading
 
 DEFAULT_SPACE = "default"
 GLOBAL_SPACE = "global"  # agent profile: cross-project preferences
@@ -22,10 +22,11 @@ def normalize_space(name: str) -> str:
 
 def list_spaces() -> list[dict]:
     """Every space that has notes, with its note count, sorted by name."""
-    rows = get_conn().execute(
-        "SELECT space, COUNT(*) AS notes FROM notes "
-        "GROUP BY space ORDER BY space"
-    ).fetchall()
+    with reading() as conn:
+        rows = conn.execute(
+            "SELECT space, COUNT(*) AS notes FROM notes "
+            "GROUP BY space ORDER BY space"
+        ).fetchall()
     return [{"space": r["space"], "notes": r["notes"]} for r in rows]
 
 

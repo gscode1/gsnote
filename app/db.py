@@ -43,13 +43,21 @@ def get_conn() -> sqlite3.Connection:
 
 
 # One connection is shared by all threads, so a commit/rollback in one thread would end another
-# thread's half-done transaction. Hold this for the whole cursor() body.
-_write_lock = threading.RLock()
+# thread's half-done transaction, and two threads running the same SQL share one cached prepared
+# statement (wrong rows, misbound parameters). Hold this for every use: cursor() or reading().
+_lock = threading.RLock()
+
+
+@contextmanager
+def reading():
+    """The shared connection for reads. Embed before entering: this blocks every other DB user."""
+    with _lock:
+        yield get_conn()
 
 
 @contextmanager
 def cursor():
-    with _write_lock:
+    with _lock:
         conn = get_conn()
         cur = conn.cursor()
         try:

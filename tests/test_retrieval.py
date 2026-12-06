@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 
 from app import capture
@@ -311,3 +312,21 @@ def test_similar_notes_flags_duplicate_in_small_space_among_many_notes():
     new = capture.capture_note(fact, space="proj")
 
     assert [n["id"] for n in similar_notes(new["id"], "proj")] == [reworded["id"]]
+
+
+def test_concurrent_searches_stay_in_their_space():
+    # One connection serves every thread: unlocked reads shared cached statements and mixed up
+    # their parameters, returning other spaces' notes, wrong counts or errors.
+    spaces = [f"s{i}" for i in range(6)]
+    for space in spaces:
+        for j in range(3):
+            capture.capture_note(f"note {j} in {space}", space=space)
+
+    def run(space):
+        for _ in range(300):
+            results = search("", space=space, top_k=10)
+            assert len(results) == 3 and {r["space"] for r in results} == {space}
+
+    with ThreadPoolExecutor(len(spaces)) as pool:
+        for future in [pool.submit(run, s) for s in spaces]:
+            future.result()
