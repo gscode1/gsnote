@@ -249,7 +249,9 @@ def test_gate_results_unit():
     def rs(*sims):
         return [{"id": f"n{i}", "similarity": s} for i, s in enumerate(sims)]
 
-    ids = lambda results: [r["id"] for r in results]
+    def ids(results):
+        return [r["id"] for r in results]
+
     assert ids(gate_results(rs(0.9, 0.8, 0.6), min_similarity=0.0, relative_gap=0.2)) == ["n0", "n1"]
     assert ids(gate_results(rs(0.9, 0.8, 0.6), min_similarity=0.85, relative_gap=0.0)) == ["n0"]
     assert ids(gate_results(rs(0.4, 0.38), min_similarity=0.45, relative_gap=0.2)) == []
