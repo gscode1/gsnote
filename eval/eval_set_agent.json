@@ -517,6 +517,261 @@
       "a": "Decision 2026-04-11: deploys go through an image-tag bump PR in the infra repo.",
       "b": "Gotcha: Docker builds on Apple Silicon need --platform linux/amd64 for the production image.",
       "same": false
+    },
+    {
+      "a": "Gotcha: the CI runner has no network access after the install step, so tests must not download models.",
+      "b": "Tests can't fetch anything from the network in CI once dependencies are installed; model downloads there fail.",
+      "same": true
+    },
+    {
+      "a": "Convention: all timestamps are stored in UTC as ISO 8601 strings.",
+      "b": "We store timestamps as ISO 8601 strings in UTC, never local time.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-02-14: the API returns errors as RFC 7807 problem+json.",
+      "b": "Errors from the API use the problem+json format (RFC 7807), decided 2026-02-14.",
+      "same": true
+    },
+    {
+      "a": "Preference: commit messages use the imperative mood and stay under 72 characters.",
+      "b": "Write commit subjects in imperative mood, at most 72 characters.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-03-30: the web client polls /status every 5 seconds.",
+      "b": "Decision 2026-08-12: the web client polls /status every 15 seconds to cut load.",
+      "same": true
+    },
+    {
+      "a": "Gotcha: ruff format and black disagree on trailing commas in this repo, so only run ruff.",
+      "b": "Don't run black here; it and ruff format fight over trailing commas. Use ruff only.",
+      "same": true
+    },
+    {
+      "a": "Convention: database migrations are numbered files in migrations/ and never edited after merge.",
+      "b": "Once a migration in migrations/ is merged it is immutable; fix mistakes with a new numbered migration.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-06-01: staging deploys automatically from main on every merge.",
+      "b": "Every merge to main is deployed to staging automatically (decided 2026-06-01).",
+      "same": true
+    },
+    {
+      "a": "The nightly backup runs at 02:30 UTC and keeps 14 days of snapshots.",
+      "b": "Snapshots are taken nightly at 02:30 UTC and pruned after 14 days.",
+      "same": true
+    },
+    {
+      "a": "Gotcha: the S3 bucket for exports is in eu-west-1, so presigned URLs from other regions fail.",
+      "b": "Presigned URLs only work for the exports bucket when signed for eu-west-1, because the bucket lives there.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-04-02: the upload size limit is 10 MB.",
+      "b": "Decision 2026-10-05: the upload size limit is raised to 25 MB.",
+      "same": true
+    },
+    {
+      "a": "Preference: the user wants answers in short bullet points, not long paragraphs.",
+      "b": "Keep replies terse and bulleted; the user dislikes long paragraphs.",
+      "same": true
+    },
+    {
+      "a": "Convention: feature flags are named with the prefix ff_ and read from the environment.",
+      "b": "Feature flags live in environment variables and their names start with ff_.",
+      "same": true
+    },
+    {
+      "a": "Gotcha: SQLite in WAL mode leaves -wal and -shm files, so copy all three when backing up.",
+      "b": "When copying a WAL-mode SQLite database, the -wal and -shm files must be copied with it.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-05-09: use pydantic v2 for all request models.",
+      "b": "All request models use pydantic v2 (decision of 2026-05-09).",
+      "same": true
+    },
+    {
+      "a": "Todo: rotate the staging API token before the end of March.",
+      "b": "Todo: the staging API token has to be rotated by the end of March.",
+      "same": true
+    },
+    {
+      "a": "The search endpoint is limited to 20 results per page.",
+      "b": "Search returns at most 20 results on each page.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-07-18: logs are shipped as JSON lines to Loki.",
+      "b": "Logging format is JSON lines, shipped to Loki (2026-07-18).",
+      "same": true
+    },
+    {
+      "a": "Gotcha: the macOS runner is 3x slower than Linux for the integration tests.",
+      "b": "Integration tests take about three times as long on the macOS runner as on Linux.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-01-10: sessions expire after 8 hours of inactivity.",
+      "b": "Decision 2026-09-30: sessions now expire after 2 hours of inactivity.",
+      "same": true
+    },
+    {
+      "a": "Convention: public functions need type hints; internal helpers may skip them.",
+      "b": "Add type hints to every public function; private helpers are exempt.",
+      "same": true
+    },
+    {
+      "a": "The Docker image is built on python:3.12-slim.",
+      "b": "Our Dockerfile uses python:3.12-slim as its base image.",
+      "same": true
+    },
+    {
+      "a": "Decision 2026-04-02: the upload size limit is 10 MB.",
+      "b": "Decision 2026-04-02: uploaded files are scanned with ClamAV before they are stored.",
+      "same": false
+    },
+    {
+      "a": "Gotcha: the S3 bucket for exports is in eu-west-1.",
+      "b": "Gotcha: the S3 bucket for user avatars is in us-east-1 and served through CloudFront.",
+      "same": false
+    },
+    {
+      "a": "Convention: all timestamps are stored in UTC as ISO 8601 strings.",
+      "b": "Convention: all durations are stored as integer milliseconds.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-03-30: the web client polls /status every 5 seconds.",
+      "b": "Decision 2026-03-30: the web client uploads files in 5 MB chunks.",
+      "same": false
+    },
+    {
+      "a": "Preference: commit messages use the imperative mood and stay under 72 characters.",
+      "b": "Preference: pull request titles use the imperative mood and name the ticket id.",
+      "same": false
+    },
+    {
+      "a": "The nightly backup runs at 02:30 UTC and keeps 14 days of snapshots.",
+      "b": "The nightly report email is sent at 06:00 UTC to the ops list.",
+      "same": false
+    },
+    {
+      "a": "Gotcha: ruff format and black disagree on trailing commas in this repo.",
+      "b": "Gotcha: ruff and mypy disagree about unused imports behind TYPE_CHECKING.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-01-10: sessions expire after 8 hours of inactivity.",
+      "b": "Decision 2026-01-10: session cookies are HttpOnly and SameSite=Lax.",
+      "same": false
+    },
+    {
+      "a": "Convention: database migrations are numbered files in migrations/ and never edited after merge.",
+      "b": "Convention: seed data lives in fixtures/ and is loaded only in development.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-06-01: staging deploys automatically from main on every merge.",
+      "b": "Decision 2026-06-01: production deploys need a manual approval from two maintainers.",
+      "same": false
+    },
+    {
+      "a": "Gotcha: SQLite in WAL mode leaves -wal and -shm files, so copy all three when backing up.",
+      "b": "Gotcha: SQLite in WAL mode cannot be opened read-only on a network share.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-05-09: use pydantic v2 for all request models.",
+      "b": "Decision 2026-05-09: use msgspec for the high-volume ingest path, not pydantic.",
+      "same": false
+    },
+    {
+      "a": "The search endpoint is limited to 20 results per page.",
+      "b": "The export endpoint is limited to 10000 rows per request.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-07-18: logs are shipped as JSON lines to Loki.",
+      "b": "Decision 2026-07-18: traces are sent via OpenTelemetry to Tempo with 10% sampling.",
+      "same": false
+    },
+    {
+      "a": "Gotcha: the macOS runner is 3x slower than Linux for the integration tests.",
+      "b": "Gotcha: the Windows runner cannot run the Redis integration tests, so they are skipped there.",
+      "same": false
+    },
+    {
+      "a": "The Docker image is built on python:3.12-slim.",
+      "b": "The Docker image runs as a non-root user with uid 10001.",
+      "same": false
+    },
+    {
+      "a": "Todo: rotate the staging API token before the end of March.",
+      "b": "Todo: rotate the production database password before the end of June.",
+      "same": false
+    },
+    {
+      "a": "Convention: feature flags are named with the prefix ff_ and read from the environment.",
+      "b": "Convention: environment variables for secrets are named with the prefix SECRET_ and never logged.",
+      "same": false
+    },
+    {
+      "a": "Preference: the user wants answers in short bullet points, not long paragraphs.",
+      "b": "Preference: the user wants code examples in Python, not shell scripts.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-02-14: the API returns errors as RFC 7807 problem+json.",
+      "b": "Decision 2026-02-14: the API versions through the URL path, /v1/ and /v2/.",
+      "same": false
+    },
+    {
+      "a": "Gotcha: the CI runner has no network access after the install step.",
+      "b": "Gotcha: the CI cache key includes the lockfile hash, so changing dependencies makes the first run slow.",
+      "same": false
+    },
+    {
+      "a": "Convention: public functions need type hints; internal helpers may skip them.",
+      "b": "Convention: public functions need a one-line docstring explaining why, not what.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-04-11: tilecache deploys go through a pull request in the infra repo.",
+      "b": "Decision 2026-04-11: tilecache rollbacks are done by reverting the infra PR, not by redeploying.",
+      "same": false
+    },
+    {
+      "a": "The Postgres primary is in Frankfurt with a read replica in Dublin.",
+      "b": "The Redis cluster has three nodes in Frankfurt and no replica elsewhere.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-08-12: the web client polls /status every 15 seconds.",
+      "b": "Decision 2026-08-12: the mobile client polls /status every 60 seconds and backs off on errors.",
+      "same": false
+    },
+    {
+      "a": "Gotcha: the test database is reset between test files, so fixtures cannot be shared.",
+      "b": "Gotcha: the test database is shared across workers, so tests must use unique names.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-09-30: sessions expire after 2 hours of inactivity.",
+      "b": "Decision 2026-09-30: admin sessions expire after 30 minutes regardless of activity.",
+      "same": false
+    },
+    {
+      "a": "Decision 2026-10-05: the upload size limit is 25 MB.",
+      "b": "Decision 2026-10-05: the reverse proxy body limit is 30 MB so uploads fail in the app, not the proxy.",
+      "same": false
+    },
+    {
+      "a": "The tile renderer uses 256 pixel tiles.",
+      "b": "The tile renderer uses 512 pixel tiles for high-DPI clients.",
+      "same": false
     }
   ]
 }
