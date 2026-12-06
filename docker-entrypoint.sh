@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-DB_PATH="${DB_PATH:-./data/gsnote.db}"
+export DB_PATH="${DB_PATH:-./data/gsnote.db}"  # litestream.yml reads it
 export S3_PATH="${S3_PATH:-gsnote}"  # replica prefix in the bucket; one per instance
 mkdir -p "$(dirname "$DB_PATH")"
 
