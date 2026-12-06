@@ -189,6 +189,18 @@ def test_api_search_filters_and_list_mode(client, warsaw):
     assert len(client.get("/search", params={"q": "alpha", "top_k": 1}).json()["notes"]) == 1
 
 
+def test_api_search_repeated_space_and_category_params(client):
+    a = note("alpha", space="work", category="task")
+    note("beta", space="home", category="idea")
+    note("gamma", space="work", category="idea")
+    note("delta", space="misc", category="task")
+    got = client.get("/search", params={"space": ["work", "home"], "category": ["task", "idea"]})
+    assert got.status_code == 200
+    assert len(got.json()["notes"]) == 3  # misc excluded
+    only = client.get("/search", params={"space": ["work", "home"], "category": ["task", "ghost"]})
+    assert [n["id"] for n in only.json()["notes"]] == [a]
+
+
 def test_api_search_invalid_input_422(client):
     assert client.get("/search", params={"since": "nope"}).status_code == 422
     assert client.get("/search", params={"since": "2026-03-06", "until": "2026-03-05"}).status_code == 422

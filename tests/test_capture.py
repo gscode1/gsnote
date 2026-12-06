@@ -84,3 +84,31 @@ def test_capture_endpoint_category_and_validation(monkeypatch):
         assert client.post("/capture", headers=auth, json={"content": "x", "category": "!!"}).status_code == 422
         assert client.post("/capture", headers=auth, json={"content": "x", "space": "!!"}).status_code == 422
         assert client.post("/capture", headers=auth, json={"content": "   "}).status_code == 422
+
+
+def _count(table):
+    return get_conn().execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def test_capture_supersedes_deletes_old_everywhere_and_dedupes_ids():
+    old = capture.capture_note("old fact", space="proj")
+    new = capture.capture_note("new fact", space="proj", supersedes=[old["id"], old["id"]])
+
+    assert new["superseded"] == [old["id"]]
+    conn = get_conn()
+    for table, col in (("notes", "id"), ("notes_fts", "note_id"), ("note_vectors", "note_id")):
+        assert conn.execute(f"SELECT 1 FROM {table} WHERE {col} = ?", (old["id"],)).fetchone() is None
+        assert conn.execute(f"SELECT 1 FROM {table} WHERE {col} = ?", (new["id"],)).fetchone()
+
+
+@pytest.mark.parametrize("bad_space_id", [False, True])
+def test_capture_supersedes_unknown_or_foreign_id_raises_and_saves_nothing(bad_space_id):
+    mine = capture.capture_note("mine", space="proj")
+    other = capture.capture_note("other project", space="other")
+    bad = other["id"] if bad_space_id else "no-such-id"
+    before = {t: _count(t) for t in ("notes", "notes_fts", "note_vectors")}
+
+    with pytest.raises(ValueError, match="supersedes"):
+        capture.capture_note("replacement", space="proj", supersedes=[mine["id"], bad])
+
+    assert {t: _count(t) for t in before} == before  # valid id not deleted, replacement not saved

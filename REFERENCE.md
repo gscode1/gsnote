@@ -32,7 +32,7 @@ A second instance started with `GSNOTE_PROFILE=agent` serves project memory for 
 | Tool | What it does |
 |---|---|
 | `save_memory` | Save a memory (`content`, `space`, optional `category`: `decision`, `convention`, `gotcha`, `todo` or `preference`; optional `supersedes`: ids of memories in the same space that it replaces, deleted in the same transaction). Lists close existing memories as `similar` (see `DUPLICATE_MIN_SIMILARITY`) |
-| `search_memory` | Same as `search_notes`, except that searching a project space also returns `global` memories |
+| `search_memory` | Same as `search_notes`, except that searching a project space also returns `global` memories (agent profile) |
 | `list_spaces` | List spaces with note counts |
 | `delete_memory` | Permanently delete a memory by id |
 
