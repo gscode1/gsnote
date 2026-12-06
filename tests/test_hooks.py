@@ -4,10 +4,12 @@ import json
 import os
 import subprocess
 import time
+from urllib.error import HTTPError
 
 import pytest
 
 from app import hooks
+from app.cli import CliError
 
 
 @pytest.fixture
@@ -56,7 +58,7 @@ def _serve(monkeypatch, repo, notes, counts):
     def fake_request(method, path, *, base_url, token, timeout, params=None):
         if path == "/spaces":
             if counts is None:  # old server without the listing
-                raise hooks.CliError("404 from server")
+                raise hooks.CliError("404 from server") from HTTPError(base_url, 404, "Not Found", None, None)
             return [{"space": s, "notes": n} for s, n in counts.items()]
         found = notes.get(params["space"], [])  # newest first, like the server
         if "category" in params:
@@ -105,6 +107,20 @@ def test_session_start_lists_without_counts_from_an_old_server(repo, monkeypatch
 def test_session_start_without_server_still_names_space(repo):
     out = call("session-start", {"cwd": str(repo), "session_id": "s1"})  # no config at all
     assert out["hookSpecificOutput"]["additionalContext"].startswith("Project memory space: o-r.")
+
+
+def test_session_start_stops_after_unreachable_server(repo, monkeypatch):
+    (repo.parent / "agent.env").write_text("GSNOTE_AGENT_URL=http://mem\nGSNOTE_AGENT_TOKEN=tok\n")
+    paths = []
+
+    def fake_request(method, path, **kwargs):
+        paths.append(path)
+        raise CliError("cannot reach http://mem: timed out")
+
+    monkeypatch.setattr(hooks, "_request", fake_request)
+    out = call("session-start", {"cwd": str(repo), "session_id": "s1"})
+    assert out["hookSpecificOutput"]["additionalContext"].startswith("Project memory space: o-r.")
+    assert paths == ["/spaces"]  # not one more timeout per listing
 
 
 def test_session_start_outside_repo_is_silent(tmp_path, monkeypatch):
