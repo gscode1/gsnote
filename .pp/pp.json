@@ -1,0 +1,10 @@
+{
+  "repo": "..",
+  "base": "origin/main",
+  "cap": 3,
+  "timeout": 60,
+  "agentArgs": {},
+  "coordinatorExtensions": [
+    "builtin:codemode"
+  ]
+}

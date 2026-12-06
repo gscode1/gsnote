@@ -1,0 +1,17 @@
+{
+  "hideThinkingBlock": true,
+  "defaultTools": [
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "codemode",
+    "pp_thread_new",
+    "pp_send",
+    "pp_status",
+    "pp_read",
+    "pp_stop",
+    "pp_thread_close",
+    "pp_wake"
+  ]
+}
