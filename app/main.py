@@ -35,7 +35,8 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="gsnote", lifespan=lifespan)
+# No /docs, /redoc or /openapi.json: they would be the only unauthenticated routes besides health.
+app = FastAPI(title="gsnote", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.exception_handler(EmbeddingConfigMismatch)
@@ -48,7 +49,8 @@ def require_api_token(authorization: str | None = Header(default=None)) -> None:
     if not settings.api_token:
         raise HTTPException(status_code=503, detail="HTTP API disabled: set API_TOKEN to enable it")
     expected = f"Bearer {settings.api_token}"
-    if authorization is None or not secrets.compare_digest(authorization, expected):
+    # Bytes: compare_digest raises TypeError on non-ASCII str, which would be a 500 instead of a 401.
+    if authorization is None or not secrets.compare_digest(authorization.encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
