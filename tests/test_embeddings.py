@@ -2,6 +2,7 @@
 import time
 
 import pytest
+from pydantic import ValidationError
 
 from app import embeddings
 from app.config import get_settings
@@ -316,3 +317,15 @@ def test_ready_without_warm_up(monkeypatch):
     get_settings.cache_clear()
     with TestClient(app) as c:
         assert c.get("/ready").status_code == 200
+
+
+def test_unknown_embedding_provider_rejected(monkeypatch):
+    # Anything but "api" used to embed locally without warm-up, so /ready stayed 503.
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "API")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ValidationError):
+            get_settings()
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
