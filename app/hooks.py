@@ -16,6 +16,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from urllib.error import HTTPError
 
 from app import agy
 from app.cli import CliError, _request
@@ -65,7 +66,8 @@ def session_start(payload: dict) -> dict | None:
     lines = [f"Project memory space: {space}. Save lasting decisions, conventions and gotchas with save_memory."]
     counts = _counts()
     shown = []
-    for name, limit in ((space, SHOWN_PROJECT), ("global", SHOWN_GLOBAL)):
+    # Unreachable: each listing would wait out its own timeout, together past the hook's.
+    for name, limit in ((space, SHOWN_PROJECT), ("global", SHOWN_GLOBAL)) if counts is not None else ():
         notes, total = _listing(name, limit)
         shown += [n["id"] for n in notes]
         lines += [_line(n) for n in notes]
@@ -162,15 +164,17 @@ def _marks(cwd: str) -> dict:
     return {"head": head_commit(cwd), "tree": worktree_state(cwd)}
 
 
-def _counts() -> dict[str, int]:
-    """Notes per space; empty if the server is unreachable or too old to list them."""
+def _counts() -> dict[str, int] | None:
+    """Notes per space; empty if the server is too old to list them, None if it is unreachable."""
     url, token = _config()
     if not url or not token:
         return {}
     try:
         spaces = _request("GET", "/spaces", base_url=url, token=token, timeout=TIMEOUT)
         return {s["space"]: s["notes"] for s in spaces}
-    except (CliError, KeyError, TypeError):
+    except CliError as e:
+        return {} if isinstance(e.__cause__, HTTPError) else None
+    except (KeyError, TypeError):
         return {}
 
 
