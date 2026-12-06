@@ -60,6 +60,7 @@ gsnote search --since 2026-11-01          # no query: newest matching notes
 gsnote spaces
 gsnote stats --days 30 [--space work]   # usage and search quality, see Stats
 gsnote delete <id>
+gsnote delete-space <space> [--yes]   # all notes in a space; irreversible
 gsnote export -o gsnote-export.json
 gsnote import gsnote-export.json
 ```
@@ -67,6 +68,8 @@ gsnote import gsnote-export.json
 `gsnote project-space [path]` prints the agent-memory space for a git repository: one space per repository, the same for every clone, worktree, branch and host. It comes from the `origin` path (`git@github.com:gscode1/gsnote.git` → `gscode1-gsnote`; host and credentials ignored; names over 32 characters are shortened with a hash). Override per clone with `git config gsnote.space <name>` or per process with `GSNOTE_SPACE`. Without a usable remote it falls back to `local-<repo dir>`, which is not stable across hosts. `default` and `global` are never derived.
 
 Because the host is ignored, `github.com/o/r` and `gitlab.com/o/r` share a space (mirrors usually should), and so do the rare pairs that differ only in punctuation (`a/b-c` and `a-b/c`). Use `gsnote.space` to separate them.
+
+`delete-space` shows the note count and asks `[y/N]` first; `--yes` skips that. It exits non-zero and deletes nothing for an unknown space or a declined prompt. The `global` space (preferences for every project) is never skipped by `--yes`: you must type `global` at the prompt.
 
 `search` also takes `--category` and `--broad` (skip the relevance gate). `since`/`until` accept `YYYY-MM-DD` or an ISO-8601 datetime, inclusive.
 
@@ -125,6 +128,7 @@ All routes except `/health` and `/ready` need `Authorization: Bearer $API_TOKEN`
 | `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k` (1–50), `broad` (`true` skips the relevance gate). Repeat `space` or `category` to match any of several |
 | `POST /search` | Same as `GET /search`, with a JSON body (`space` and `category` as lists), so the query stays out of URLs and access logs. The `user-prompt-submit` hook uses it |
 | `GET /spaces` | Spaces with counts |
+| `DELETE /spaces/{space}` | Delete a space and all its notes in one transaction (404 if it has none) |
 | `GET /stats` | Usage and search-quality stats: `days` (1–90, default 30), `space` |
 | `DELETE /notes/{id}` | Delete a note |
 | `GET /export` | All notes as JSON |

@@ -199,6 +199,26 @@ def cmd_delete(args) -> None:
     _emit(args, payload, lambda p: print(f"deleted {p['deleted']}"))
 
 
+def cmd_delete_space(args) -> None:
+    base, token = _base_url(args), _require_token(args)
+    spaces = {sp["space"]: sp["notes"] for sp in _request("GET", "/spaces", base_url=base, token=token)}
+    if args.space not in spaces:
+        raise CliError(f"no space {args.space!r}; nothing deleted (see `gsnote spaces`)")
+    # Irreversible, so ask unless --yes. `global` holds preferences for every project: --yes does
+    # not skip it, the name must be typed.
+    if args.space == "global":
+        prompt = f"'global' applies to ALL projects. Delete its {spaces['global']} notes? Type 'global' to confirm: "
+        confirmed = input(prompt).strip() == "global"
+    elif args.yes:
+        confirmed = True
+    else:
+        confirmed = input(f"Permanently delete space {args.space!r} and its {spaces[args.space]} notes? [y/N] ").strip().lower() in ("y", "yes")
+    if not confirmed:
+        raise CliError("cancelled; nothing deleted")
+    payload = _request("DELETE", f"/spaces/{quote(args.space, safe='')}", base_url=base, token=token)
+    _emit(args, payload, lambda p: print(f"deleted space {p['space']} ({p['deleted']} notes)"))
+
+
 def cmd_import(args) -> None:
     raw = sys.stdin.read() if args.file == "-" else open(args.file).read()
     try:
@@ -318,6 +338,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("delete", parents=[common], help="permanently delete a note")
     p.add_argument("id")
     p.set_defaults(func=cmd_delete)
+
+    p = sub.add_parser("delete-space", parents=[common], help="permanently delete a space and all its notes")
+    p.add_argument("space")
+    p.add_argument("--yes", action="store_true", help="skip the confirmation (not for the global space)")
+    p.set_defaults(func=cmd_delete_space)
 
     p = sub.add_parser("import", parents=[common], help="import notes from an export file")
     p.add_argument("file", help="export JSON file ('-' reads stdin)")
