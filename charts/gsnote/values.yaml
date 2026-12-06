@@ -18,6 +18,7 @@ config:
   # S3_BUCKET: ""
   # S3_ENDPOINT: ""
   # S3_REGION: us-east-1
+  # S3_PATH: gsnote # replica prefix; must differ per release sharing a bucket (e.g. gsnote-memory)
 
 # Secrets — rendered into the gsnote-secrets Secret.
 # Don't commit real values; pass at install time:
