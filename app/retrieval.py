@@ -168,7 +168,9 @@ _STOPWORDS |= _STOPWORDS_PL
 def _fts5_query(query: str, operator: str = "OR") -> str | None:
     """Build a safe FTS5 MATCH expression from free text (quoted tokens joined by OR, or by AND
     for notes containing every token; stopwords dropped)."""
-    tokens = [t for t in re.findall(r"[\w']+", query, re.UNICODE) if t.lower() not in _STOPWORDS]
+    # A token of only ' or _ is an empty phrase to FTS5, which matches nothing in AND mode.
+    tokens = [t for t in re.findall(r"[\w']+", query, re.UNICODE)
+              if t.strip("'_") and t.lower() not in _STOPWORDS]
     if not tokens:
         return None
     return f" {operator} ".join(f'"{t}"' for t in tokens)

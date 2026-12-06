@@ -89,6 +89,15 @@ def test_fts5_query_drops_polish_stopwords():
     assert '"NA"' not in q and '"na"' not in q
 
 
+def test_lone_apostrophe_does_not_break_match_all():
+    from app.db import reading
+    from app.retrieval import _keyword_candidates
+
+    (note,) = _seed([("rock and roll forever", "fact")])
+    with reading() as conn:
+        assert _keyword_candidates(conn, "rock ' roll _", 5, Filters(), match_all=True) == [note["id"]]
+
+
 def test_polish_stopword_does_not_yield_keyword_candidate():
     from app.retrieval import _keyword_candidates
 
