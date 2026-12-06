@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from app.cli import main
-from app.project import project_space, remote_path
+from app.project import project_space, remote_path, worktree_state
 
 
 @pytest.mark.parametrize("url, expected", [
@@ -89,3 +89,17 @@ def test_cli_project_space(repo, capsys):
     assert main(["project-space", str(repo)]) == 0
     assert capsys.readouterr().out == "o-r\n"
     assert main(["project-space", str(repo.parent)]) == 1
+
+
+def test_worktree_state_changes_with_edits(tmp_path):
+    assert worktree_state(tmp_path) is None  # not a repository
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+    clean = worktree_state(tmp_path)
+    assert clean is not None and worktree_state(tmp_path) == clean
+    f = tmp_path / "f.bin"
+    f.write_bytes(b"\xff\xfe")
+    untracked = worktree_state(tmp_path)
+    assert untracked != clean
+    subprocess.run(["git", "-C", str(tmp_path), "add", "f.bin"], check=True)
+    f.write_bytes(b"\xff\xfe\x00 changed")
+    assert worktree_state(tmp_path) not in (clean, untracked)
