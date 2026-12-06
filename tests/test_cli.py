@@ -285,3 +285,56 @@ def test_stats_no_queries(capsys):
     cli._print_stats(payload, "http://test")
     out = capsys.readouterr().out
     assert "empty - · broad - · retries -" in out
+
+
+def _delete_space_api(api, monkeypatch):
+    # Reuse the fixture's routes by patching the wrapped urlopen to add the space routes.
+    inner = cli.urlopen
+
+    def fake(req, timeout=None):
+        if req.full_url.endswith("/spaces/work") and req.get_method() == "DELETE":
+            api.append(("DELETE /spaces/work", req.full_url, {}, None))
+            return FakeResponse({"space": "work", "deleted": 1})
+        if req.full_url.endswith("/spaces/global") and req.get_method() == "DELETE":
+            api.append(("DELETE /spaces/global", req.full_url, {}, None))
+            return FakeResponse({"space": "global", "deleted": 4})
+        if req.full_url.endswith("/spaces"):
+            return FakeResponse([{"space": "work", "notes": 1}, {"space": "global", "notes": 4}])
+        return inner(req, timeout)
+
+    monkeypatch.setattr(cli, "urlopen", fake)
+
+
+def _deleted(api):
+    return [c[0] for c in api if c[0].startswith("DELETE")]
+
+
+def test_delete_space_yes(api, monkeypatch, capsys):
+    _delete_space_api(api, monkeypatch)
+    assert run(["delete-space", "work", "--yes"], monkeypatch) == 0
+    assert _deleted(api) == ["DELETE /spaces/work"]
+    assert "deleted space work (1 notes)" in capsys.readouterr().out
+
+
+def test_delete_space_declined(api, monkeypatch, capsys):
+    _delete_space_api(api, monkeypatch)
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    assert run(["delete-space", "work"], monkeypatch) == 1
+    assert _deleted(api) == []
+
+
+def test_delete_space_unknown(api, monkeypatch, capsys):
+    _delete_space_api(api, monkeypatch)
+    assert run(["delete-space", "nope", "--yes"], monkeypatch) == 1
+    assert "nothing deleted" in capsys.readouterr().err
+    assert _deleted(api) == []
+
+
+def test_delete_space_global_needs_typed_name(api, monkeypatch):
+    _delete_space_api(api, monkeypatch)
+    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+    assert run(["delete-space", "global", "--yes"], monkeypatch) == 1
+    assert _deleted(api) == []
+    monkeypatch.setattr("builtins.input", lambda prompt: "global")
+    assert run(["delete-space", "global"], monkeypatch) == 0
+    assert _deleted(api) == ["DELETE /spaces/global"]
