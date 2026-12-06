@@ -45,6 +45,33 @@ def head_commit(cwd: str | os.PathLike = ".") -> str | None:
     return _git(cwd, "rev-parse", "HEAD")
 
 
+def worktree_state(cwd: str | os.PathLike = ".") -> str | None:
+    """Fingerprint of the uncommitted changes in cwd (staged, unstaged, untracked files), or None
+    outside a repository. Equal fingerprints mean no file was edited in between."""
+    digest = hashlib.sha1()
+    outputs = []
+    for args in (("status", "--porcelain", "-z", "-uall"), ("diff",), ("diff", "--cached")):
+        try:
+            # Bytes: a diff need not be valid UTF-8.
+            out = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if out.returncode != 0:
+            return None
+        outputs.append(out.stdout)
+        digest.update(out.stdout + b"\0")
+    root = _git(cwd, "rev-parse", "--show-toplevel")
+    # Diffs leave out untracked files, so their size and mtime stand in for content.
+    for entry in outputs[0].split(b"\0"):
+        if entry.startswith(b"?? ") and root:
+            try:
+                st = (Path(root) / os.fsdecode(entry[3:])).stat()
+            except OSError:
+                continue
+            digest.update(f"{st.st_size} {st.st_mtime_ns}\0".encode())
+    return digest.hexdigest()
+
+
 def remote_path(url: str) -> str | None:
     """Lowercased repository path of a remote URL ("owner/repo", "group/sub/repo").
 

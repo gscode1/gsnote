@@ -8,7 +8,7 @@ server or a bug never blocks the agent. Stdlib only.
 - session-start: tell the agent its project space and show its key memories.
 - user-prompt-submit: add the few memories closest to the prompt that the agent has not been shown yet.
 - pre-tool-use: pin save_memory/search_memory to the project space (git only, no network).
-- stop: after a commit (or a while without one), remind the agent to save what the work settled.
+- stop: after a commit (or a while of editing without one), remind the agent to save what the work settled.
 """
 import json
 import os
@@ -19,12 +19,12 @@ from pathlib import Path
 
 from app import agy
 from app.cli import CliError, _request
-from app.project import head_commit, project_space
+from app.project import head_commit, project_space, worktree_state
 
 CONFIG_FILE = Path.home() / ".config" / "gsnote" / "agent.env"
 STATE_DIR = Path.home() / ".cache" / "gsnote" / "hooks"
 TIMEOUT = 3  # seconds per request; hooks must not stall the agent
-REMIND_EVERY = 30 * 60  # seconds between Stop reminders when nothing was committed
+REMIND_EVERY = 30 * 60  # seconds between Stop reminders when files changed but nothing was committed
 STATE_TTL = 7 * 24 * 60 * 60
 SHOWN_PROJECT, SHOWN_GLOBAL = 15, 5
 PROMPT_SHOWN = 3  # memories added per prompt
@@ -61,7 +61,7 @@ def session_start(payload: dict) -> dict | None:
         return None
     _prune_state()
     if not _read_state(payload):  # resume/compact also fire SessionStart: keep the original start
-        _update_state(payload, started=time.time(), head=head_commit(payload.get("cwd") or "."))
+        _update_state(payload, started=time.time(), **_marks(payload.get("cwd") or "."))
     lines = [f"Project memory space: {space}. Save lasting decisions, conventions and gotchas with save_memory."]
     counts = _counts()
     shown = []
@@ -110,7 +110,7 @@ def pre_tool_use(payload: dict) -> dict | None:
     if not m:
         return None
     if m.group(1) == "save":
-        _update_state(payload, saved=time.time(), head=head_commit(payload.get("cwd") or "."))
+        _update_state(payload, saved=time.time(), **_marks(payload.get("cwd") or "."))
     tool_input = payload.get("tool_input") or {}
     space = project_space(payload.get("cwd") or ".")
     if space is None:
@@ -131,18 +131,21 @@ def stop(payload: dict) -> dict | None:
     if project_space(payload.get("cwd") or ".") is None:
         return None
     now = time.time()
-    head = head_commit(payload.get("cwd") or ".")
+    marks = _marks(payload.get("cwd") or ".")
     state = _read_state(payload)
     if "started" not in state:  # session predates the hooks: start the clock now
-        _update_state(payload, started=now, head=head)
+        _update_state(payload, started=now, **marks)
         return None
     # A commit is when work settles, so remind once per new HEAD since the last save or reminder;
-    # the timer covers sessions that never commit (debugging, research).
-    committed = head is not None and head != state.get("head")
+    # the timer covers sessions that never commit (debugging). Stop runs after every turn, also
+    # those an idle session is woken for (background tasks, scheduled checks), so the timer also
+    # needs edited files: elapsed time alone would remind an idle session every REMIND_EVERY.
+    committed = marks["head"] is not None and marks["head"] != state.get("head")
+    edited = marks["tree"] is None or marks["tree"] != state.get("tree")  # None: can't tell, keep the timer
     last = max(state.get(k, 0) for k in ("started", "saved", "reminded"))
-    if not committed and now - last < REMIND_EVERY:
+    if not committed and not (edited and now - last >= REMIND_EVERY):
         return None
-    _update_state(payload, reminded=now, head=head)
+    _update_state(payload, reminded=now, **marks)
     return {"decision": "block",
             # Claude Code shows this as a "blocking error", so say up front that it isn't one.
             "reason": "Routine memory check, not an error: if this work surfaced a decision, convention or "
@@ -152,6 +155,11 @@ def stop(payload: dict) -> dict | None:
 
 HANDLERS = {"session-start": session_start, "user-prompt-submit": user_prompt_submit,
             "pre-tool-use": pre_tool_use, "stop": stop}
+
+
+def _marks(cwd: str) -> dict:
+    """Where the repository stands, to tell later whether work happened since."""
+    return {"head": head_commit(cwd), "tree": worktree_state(cwd)}
 
 
 def _counts() -> dict[str, int]:

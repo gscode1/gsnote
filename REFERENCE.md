@@ -89,7 +89,7 @@ GSNOTE_AGENT_TOKEN=<token>
 | `session-start` | Tells the agent its [project space](#cli) and lists up to 15 memories there and 5 in `global` (conventions, gotchas and preferences first, however old, then the newest) and counts the rest |
 | `user-prompt-submit` | Searches the project space and `global` with the prompt and adds those of the 3 closest memories that the session has not been shown yet and that reach a cosine similarity of `GSNOTE_AGENT_PROMPT_MIN_SIMILARITY` (default `0.6`, set for `bge-large-en-v1.5`; stricter than the search gate, because the agent did not ask). Skips prompts under 12 characters and slash commands. The prompt goes to your agent memory server in a request body; it is not stored or logged there. Claude Code only for now |
 | `pre-tool-use` | Sets `space` of `save_memory`/`search_memory` to the project space (`global` is left alone). Needs only git |
-| `stop` | Asks the agent to save what the work settled: once after each new commit (any `HEAD` change, so a pull or checkout counts too) unless it saved since, otherwise after 30 minutes without a save or reminder |
+| `stop` | Asks the agent to save what the work settled: once after each new commit (any `HEAD` change, so a pull or checkout counts too) unless it saved since, otherwise after 30 minutes without a save or reminder, if files changed since (so an idle session woken for background tasks is not reminded) |
 
 Hooks never block the agent: on any error (server down, no config, not a git repository) they print nothing. `GSNOTE_HOOKS=0` turns them off, e.g. for headless runs.
 

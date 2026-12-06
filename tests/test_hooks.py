@@ -196,6 +196,7 @@ def test_stop_reminds_rarely_and_not_after_a_save(repo, monkeypatch):
 
     call("session-start", p)
     assert call("stop", p) is None  # session just started
+    (repo / "f.txt").write_text("edit")
     clock[0] += hooks.REMIND_EVERY
     call("session-start", p)  # resume/compact must not restart the clock
     assert call("stop", p)["decision"] == "block"
@@ -206,6 +207,26 @@ def test_stop_reminds_rarely_and_not_after_a_save(repo, monkeypatch):
     call("pre-tool-use", {**p, "tool_name": "mcp__memory__save_memory", "tool_input": {"space": "o-r"}})
     clock[0] += 1
     assert call("stop", p) is None  # saved a moment ago
+
+
+def test_stop_does_not_remind_an_idle_session(repo, monkeypatch):
+    p = {"cwd": str(repo), "session_id": "s1"}
+    clock = [1000.0]
+    monkeypatch.setattr(hooks.time, "time", lambda: clock[0])
+    (repo / "f.txt").write_text("before the session")
+    call("session-start", p)
+    for _ in range(3):  # turns the session is woken for, with no edits in between
+        clock[0] += hooks.REMIND_EVERY
+        assert call("stop", p) is None
+
+    (repo / "f.txt").write_text("edited")
+    assert call("stop", p)["decision"] == "block"
+    (repo / "f.txt").write_text("edited again")
+    assert call("stop", p) is None  # edited, but reminded a moment ago
+    clock[0] += hooks.REMIND_EVERY
+    assert call("stop", p)["decision"] == "block"
+    clock[0] += hooks.REMIND_EVERY
+    assert call("stop", p) is None  # nothing edited since the reminder
 
 
 def commit(repo):
@@ -314,6 +335,7 @@ def test_agy_stop(repo, monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(hooks.time, "time", lambda: clock[0])
     call_agy("session-start", p)
+    (repo / "f.txt").write_text("edit")
     clock[0] += hooks.REMIND_EVERY
     assert call_agy("stop", {**p, "continuationActive": True}) == {"decision": "stop"}
     assert call_agy("stop", {**p, "fullyIdle": False}) == {"decision": "stop"}
