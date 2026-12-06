@@ -96,7 +96,7 @@ Each agent gets the same MCP tools. Hooks (session-start context, project space 
 
 - **Search** is hybrid: vector similarity and FTS5 keywords, fused with Reciprocal Rank Fusion, then a relevance gate drops weak matches. `since` / `until` filters let an agent answer "what did I note last week?".
 - **Spaces.** Agent memory has one space per git repository, taken from the `origin` remote, so every clone, worktree and host shares it. `global` holds preferences that apply everywhere. Notes use free-form spaces such as `work` or `personal`.
-- **Hooks** run on the agent's host, never from the server: `session-start` loads the key memories of the repository, `pre-tool-use` pins the space on `save_memory` / `search_memory`, `stop` reminds the agent to save after a commit.
+- **Hooks** run on the agent's host, never from the server: `session-start` loads the key memories of the repository, `user-prompt-submit` adds memories close to each prompt (Claude Code), `pre-tool-use` pins the space on `save_memory` / `search_memory`, `stop` reminds the agent to save after a commit.
 
 ## More
 

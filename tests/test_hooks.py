@@ -37,15 +37,17 @@ def test_session_start_names_space_and_lists_recent(repo, monkeypatch):
         if path == "/spaces":
             return [{"space": "o-r", "notes": 1}, {"space": "global", "notes": 1}]
         seen.append((base_url, token, params["space"], timeout))
-        return {"notes": [{"created_at": "2026-12-01T10:00:00+00:00", "category": "decision",
-                           "content": f"fact in {params['space']}"}]}
+        if "category" in params:
+            return {"notes": []}
+        return {"notes": [{"id": params["space"], "created_at": "2026-12-01T10:00:00+00:00", "space": params["space"],
+                           "category": "decision", "content": f"fact in {params['space']}"}]}
 
     monkeypatch.setattr(hooks, "_request", fake_request)
     out = call("session-start", {"cwd": str(repo), "session_id": "s1"})
     ctx = out["hookSpecificOutput"]["additionalContext"].splitlines()
     assert ctx[0].startswith("Project memory space: o-r.")
     assert ctx[1:] == ["- 2026-12-01 [o-r/decision] fact in o-r", "- 2026-12-01 [global/decision] fact in global"]
-    assert seen == [("http://mem", "tok", "o-r", 3), ("http://mem", "tok", "global", 3)]
+    assert seen == [("http://mem", "tok", s, 3) for s in ("o-r", "o-r", "global", "global")]
 
 
 def _serve(monkeypatch, repo, notes, counts):
@@ -56,15 +58,19 @@ def _serve(monkeypatch, repo, notes, counts):
             if counts is None:  # old server without the listing
                 raise hooks.CliError("404 from server")
             return [{"space": s, "notes": n} for s, n in counts.items()]
-        return {"notes": notes.get(params["space"], [])}
+        found = notes.get(params["space"], [])  # newest first, like the server
+        if "category" in params:
+            found = [n for n in found if n["category"] in params["category"]]
+        return {"notes": found[:params["top_k"]]}
 
     monkeypatch.setattr(hooks, "_request", fake_request)
     out = call("session-start", {"cwd": str(repo), "session_id": "s1"})
     return out["hookSpecificOutput"]["additionalContext"].splitlines()[1:]
 
 
-def _note(i, category):  # larger i = newer; the server returns newest first
-    return {"created_at": f"2026-01-{i:02d}T00:00:00+00:00", "category": category, "content": f"n{i}"}
+def _note(i, category, space="o-r", similarity=0.7):  # larger i = newer; the server returns newest first
+    return {"id": f"id{i}", "created_at": f"2026-01-{i:02d}T00:00:00+00:00", "space": space,
+            "category": category, "content": f"n{i}", "similarity": similarity}
 
 
 def _contents(lines):
@@ -77,6 +83,13 @@ def test_session_start_prefers_durable_categories_and_counts_the_rest(repo, monk
     ctx = _serve(monkeypatch, repo, {"o-r": newest_first}, {"o-r": 30})
     assert _contents(ctx[:-1]) == ["n5", "n4", "n3"] + [f"n{i}" for i in range(28, 16, -1)]
     assert ctx[-1] == "15 more in o-r: use search_memory."
+
+
+def test_session_start_finds_durable_memories_behind_many_newer_ones(repo, monkeypatch):
+    newest_first = [_note(i, "todo") for i in range(99, 1, -1)] + [_note(1, "gotcha")]
+    ctx = _serve(monkeypatch, repo, {"o-r": newest_first}, {"o-r": 99})
+    assert _contents(ctx[:2]) == ["n1", "n99"]
+    assert ctx[-1] == "84 more in o-r: use search_memory."
 
 
 def test_session_start_has_no_more_line_when_everything_fits(repo, monkeypatch):
@@ -97,6 +110,59 @@ def test_session_start_without_server_still_names_space(repo):
 def test_session_start_outside_repo_is_silent(tmp_path, monkeypatch):
     monkeypatch.delenv("GSNOTE_SPACE", raising=False)
     assert call("session-start", {"cwd": str(tmp_path)}) is None
+
+
+def _prompt_server(monkeypatch, repo, results):
+    (repo.parent / "agent.env").write_text("GSNOTE_AGENT_URL=http://mem\nGSNOTE_AGENT_TOKEN=tok\n")
+    seen = []
+
+    def fake_request(method, path, *, base_url, token, timeout, params=None, body=None):
+        if path == "/spaces":
+            return [{"space": "o-r", "notes": 1}]
+        if body is not None:
+            seen.append((method, body))
+            return {"notes": results[:body["top_k"]]}
+        return {"notes": [_note(1, "gotcha")] if params["space"] == "o-r" and "category" in params else []}
+
+    monkeypatch.setattr(hooks, "_request", fake_request)
+    return seen
+
+
+def _prompt_context(repo, prompt):
+    out = call("user-prompt-submit", {"cwd": str(repo), "session_id": "s1", "prompt": prompt})
+    return out and out["hookSpecificOutput"]["additionalContext"].splitlines()
+
+
+def test_user_prompt_submit_adds_close_memories_not_shown_before(repo, monkeypatch):
+    results = [_note(1, "gotcha"), _note(2, "decision"), _note(3, "preference", "global"), _note(4, "todo")]
+    seen = _prompt_server(monkeypatch, repo, results)
+    call("session-start", {"cwd": str(repo), "session_id": "s1"})  # shows n1
+    ctx = _prompt_context(repo, "how do we deploy the server?")
+    assert ctx[0].startswith("Memories")
+    assert ctx[1:] == ["- 2026-01-02 [o-r/decision] n2", "- 2026-01-03 [global/preference] n3"]
+    assert seen[-1] == ("POST", {"q": "how do we deploy the server?", "space": ["o-r", "global"], "top_k": 3})
+    # the closest three were all shown: weaker matches further down are not dug up
+    assert _prompt_context(repo, "and how do we roll it back?") is None
+
+
+def test_user_prompt_submit_adds_only_clearly_relevant_memories(repo, monkeypatch):
+    _prompt_server(monkeypatch, repo, [_note(2, "decision", similarity=0.65), _note(3, "todo", similarity=0.55)])
+    ctx = _prompt_context(repo, "how do we deploy the server?")
+    assert ctx[1:] == ["- 2026-01-02 [o-r/decision] n2"]
+    monkeypatch.setenv("GSNOTE_AGENT_PROMPT_MIN_SIMILARITY", "0.5")
+    assert _prompt_context(repo, "how do we roll the server back?")[1:] == ["- 2026-01-03 [o-r/todo] n3"]
+
+
+def test_user_prompt_submit_skips_short_prompts_commands_and_errors(repo, monkeypatch):
+    seen = _prompt_server(monkeypatch, repo, [_note(2, "decision")])
+    for prompt in ("yes", "/clear and start over", ""):
+        assert _prompt_context(repo, prompt) is None
+    assert seen == []
+
+    def down(*a, **kw):
+        raise hooks.CliError("cannot reach")
+    monkeypatch.setattr(hooks, "_request", down)
+    assert _prompt_context(repo, "how do we deploy the server?") is None
 
 
 def test_pre_tool_use_pins_space_and_keeps_other_fields(repo):

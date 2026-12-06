@@ -76,7 +76,7 @@ def test_vector_candidates_respect_space_when_other_space_dominates():
         space="work",
     )
 
-    ids = _vector_candidates(get_conn(), "quarterly roadmap planning meeting", n, Filters(space="work"))
+    ids = _vector_candidates(get_conn(), "quarterly roadmap planning meeting", n, Filters(spaces=("work",)))
     assert work["id"] in ids
 
 
@@ -298,7 +298,7 @@ def test_filtered_vector_candidates_find_small_space_among_many_notes():
     _flood("big")
     small = capture.capture_note("roadmap planning meeting agenda", space="small")
 
-    ids = _vector_candidates(get_conn(), "quarterly roadmap planning meeting", 10, Filters(space="small"))
+    ids = _vector_candidates(get_conn(), "quarterly roadmap planning meeting", 10, Filters(spaces=("small",)))
     assert ids == [small["id"]]
 
 

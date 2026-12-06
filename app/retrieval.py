@@ -28,10 +28,11 @@ MAX_TOP_K = 50  # per-call ceiling for every caller (HTTP, CLI, MCP)
 
 @dataclass(frozen=True)
 class Filters:
-    """Normalized note filters. since/until are UTC "YYYY-MM-DD HH:MM:SS" strings, inclusive."""
+    """Normalized note filters. A note matches any of `spaces` and any of `categories`.
+    since/until are UTC "YYYY-MM-DD HH:MM:SS" strings, inclusive."""
 
-    space: str | None = None
-    category: str | None = None
+    spaces: tuple[str, ...] | None = None
+    categories: tuple[str, ...] | None = None
     since: str | None = None
     until: str | None = None
 
@@ -39,12 +40,11 @@ class Filters:
         """` AND ...` clauses for a notes query (empty when no filter is set)."""
         col = f"{alias}." if alias else ""
         sql, params = "", []
-        if self.space is not None:
-            sql += f" AND {col}space = ?"
-            params.append(self.space)
-        if self.category is not None:
-            sql += f" AND {col}category = ?"
-            params.append(self.category)
+        for name, values in (("space", self.spaces), ("category", self.categories)):
+            if values is not None:
+                sql += f" AND {col}{name} = ?" if len(values) == 1 else \
+                    f" AND {col}{name} IN ({','.join('?' for _ in values)})"
+                params.extend(values)
         if self.since is not None:
             sql += f" AND {_CREATED.format(col=col)} >= ?"
             params.append(self.since)
@@ -54,7 +54,7 @@ class Filters:
         return sql, params
 
     def __bool__(self) -> bool:
-        return any(v is not None for v in (self.space, self.category, self.since, self.until))
+        return any(v is not None for v in (self.spaces, self.categories, self.since, self.until))
 
 
 def _parse_bound(value: str, tz: ZoneInfo, end_of_day: bool) -> datetime:
@@ -75,8 +75,8 @@ def _parse_bound(value: str, tz: ZoneInfo, end_of_day: bool) -> datetime:
 
 
 def build_filters(
-    space: str | None = None,
-    category: str | None = None,
+    space: str | list[str] | None = None,
+    category: str | list[str] | None = None,
     since: str | None = None,
     until: str | None = None,
 ) -> Filters:
@@ -87,11 +87,16 @@ def build_filters(
     if start and end and start > end:
         raise ValueError(f"since ({since}) is after until ({until})")
     return Filters(
-        space=normalize_space(space) if space else None,
-        category=normalize_category(category) if category else None,
+        spaces=_normalized(space, normalize_space),
+        categories=_normalized(category, normalize_category),
         since=start.strftime(_UTC_FMT) if start else None,
         until=end.strftime(_UTC_FMT) if end else None,
     )
+
+
+def _normalized(value: str | list[str] | None, normalize) -> tuple[str, ...] | None:
+    values = [value] if isinstance(value, str) else value or []
+    return tuple(dict.fromkeys(normalize(v) for v in values if v)) or None
 
 
 def _vector_candidates(
@@ -244,7 +249,7 @@ def similar_notes(note_id: str, space: str, limit: int = 3) -> list[dict]:
     if row is None:
         return []
     vector = json.loads(row["v"])
-    ids = [i for i in _vector_candidates(conn, "", limit + 1, Filters(space=space), vector=vector)
+    ids = [i for i in _vector_candidates(conn, "", limit + 1, Filters(spaces=(space,)), vector=vector)
            if i != note_id]
     sims = _similarities(conn, ids, vector)
     close = sorted((i for i in ids if sims.get(i, 0.0) >= threshold), key=lambda i: -sims[i])[:limit]
@@ -283,8 +288,8 @@ def gate_results(
 def search(
     query: str | None = None,
     *,
-    space: str | None = None,
-    category: str | None = None,
+    space: str | list[str] | None = None,
+    category: str | list[str] | None = None,
     since: str | None = None,
     until: str | None = None,
     top_k: int | None = None,
@@ -292,6 +297,8 @@ def search(
     caller: str | None = None,
 ) -> list[dict]:
     """Hybrid retrieval over notes matching the filters (space=None = all spaces).
+
+    space and category take one value or a list (a note matches any of them).
 
     gate: relevance gate for query searches. None follows settings.retrieval_gate; False skips
     it (broad recall: the top `top_k` by fused rank); True forces it.

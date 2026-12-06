@@ -26,7 +26,10 @@ def capture_note(
     source: str = "user",
     space: str = "default",
     category: str = DEFAULT_CATEGORY,
+    supersedes: list[str] | None = None,
 ) -> dict:
+    """Store one note. `supersedes`: ids of notes in the same space that this note replaces; they are
+    deleted in the same transaction, so a replacement never leaves both or neither behind."""
     require_vectors_ready()
     content = (content or "").strip()
     if not content:
@@ -38,7 +41,16 @@ def capture_note(
     now = datetime.now(timezone.utc).isoformat()
     vector = embed_document(content)
 
+    replaced = list(dict.fromkeys(supersedes or []))
     with cursor() as cur:
+        if replaced:
+            marks = ",".join("?" for _ in replaced)
+            found = {r["id"] for r in cur.execute(
+                f"SELECT id FROM notes WHERE space = ? AND id IN ({marks})", (space, *replaced))}
+            if missing := [i for i in replaced if i not in found]:
+                raise ValueError(f"supersedes: no note {', '.join(missing)} in space {space!r}")
+            for table, col in (("notes_fts", "note_id"), ("note_vectors", "note_id"), ("notes", "id")):
+                cur.execute(f"DELETE FROM {table} WHERE {col} IN ({marks})", replaced)
         cur.execute(
             """
             INSERT INTO notes (id, content, category, source, space, created_at, updated_at)
@@ -59,6 +71,7 @@ def capture_note(
         "source": source,
         "space": space,
         "created_at": now,
+        **({"superseded": replaced} if replaced else {}),
     }
 
 

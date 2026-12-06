@@ -299,6 +299,45 @@ def test_save_memory_lists_similar_in_same_space_only():
     assert set(again["similar"][0]) == {"id", "date", "content"}
 
 
+def test_search_memory_in_a_project_space_includes_global(monkeypatch):
+    proj = mcp_server.save_memory("Deploy with Argo CD", space="proj")
+    pref = mcp_server.save_memory("Prefer Argo CD over manual kubectl", space="global")
+    mcp_server.save_memory("Argo CD runs in another repo too", space="other")
+    monkeypatch.setenv("GSNOTE_PROFILE", "agent")
+    get_settings.cache_clear()
+
+    def found(space):
+        return {n["id"] for n in mcp_server.search_notes("Argo CD", space=space, broad=True)["notes"]}
+
+    assert found("proj") == {proj["id"], pref["id"]}
+    assert found("global") == {pref["id"]}
+    monkeypatch.setenv("GSNOTE_PROFILE", "notes")  # user notes keep a single space
+    get_settings.cache_clear()
+    assert found("proj") == {proj["id"]}
+
+
+def test_save_memory_supersedes_replaces_in_one_step():
+    old = mcp_server.save_memory(FACT, space="proj")
+    other = mcp_server.save_memory("Project skills live in .agents/skills.", space="proj")
+    new = mcp_server.save_memory(FACT + " Since 2026-12-05 the ceiling is 100.", space="proj",
+                                 supersedes=[old["id"], old["id"]])
+    assert new["superseded"] == [old["id"]]
+    assert "similar" not in new  # the replaced memory is gone, so it is not listed as a duplicate
+    left = {r["id"] for r in get_conn().execute("SELECT id FROM notes")}
+    assert left == {other["id"], new["id"]}
+    for table in ("notes_fts", "note_vectors"):
+        assert not get_conn().execute(f"SELECT 1 FROM {table} WHERE note_id = ?", (old["id"],)).fetchone()
+
+
+def test_save_memory_supersedes_unknown_or_foreign_id_saves_nothing():
+    foreign = mcp_server.save_memory(FACT, space="other")
+    before = get_conn().execute("SELECT COUNT(*) FROM notes").fetchone()[0]
+    for ids in ([foreign["id"]], ["no-such-id"]):
+        with pytest.raises(ToolError, match="supersedes"):
+            mcp_server.save_memory("replacement", space="proj", supersedes=ids)
+    assert get_conn().execute("SELECT COUNT(*) FROM notes").fetchone()[0] == before
+
+
 def test_save_memory_similar_is_capped_ordered_and_truncated():
     long = FACT + " " + "Callers get a clear error instead of a silently unlimited result. " * 4
     ids = [mcp_server.save_memory(long, space="proj")["id"] for _ in range(4)]

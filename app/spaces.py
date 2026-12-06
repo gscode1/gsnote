@@ -7,6 +7,7 @@ import re
 from app.db import get_conn
 
 DEFAULT_SPACE = "default"
+GLOBAL_SPACE = "global"  # agent profile: cross-project preferences
 
 _SPACE_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 
