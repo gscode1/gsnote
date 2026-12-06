@@ -1,4 +1,5 @@
 """Project space derivation: one space per repository, the same for every clone, worktree and host."""
+import os
 import subprocess
 
 import pytest
@@ -103,3 +104,20 @@ def test_worktree_state_changes_with_edits(tmp_path):
     subprocess.run(["git", "-C", str(tmp_path), "add", "f.bin"], check=True)
     f.write_bytes(b"\xff\xfe\x00 changed")
     assert worktree_state(tmp_path) not in (clean, untracked)
+
+
+def test_worktree_state_skips_external_diff_and_leaves_the_index(tmp_path):
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+    f = tmp_path / "f.txt"
+    f.write_text("a\n")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "f.txt"], check=True)
+    marker = tmp_path.parent / "ext-diff-ran"
+    subprocess.run(["git", "-C", str(tmp_path), "config", "diff.external", f"touch {marker} #"], check=True)
+    index = tmp_path / ".git" / "index"
+    os.utime(f, (1, 1))  # stat info now differs from the index, so status would refresh it
+    before = index.stat().st_mtime_ns
+    f.write_text("b\n")
+    os.utime(f, (1, 1))
+    assert worktree_state(tmp_path) is not None
+    assert not marker.exists()
+    assert index.stat().st_mtime_ns == before
