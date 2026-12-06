@@ -25,6 +25,7 @@ import functools
 import itertools
 import json
 import math
+import statistics
 import os
 import sys
 from datetime import datetime, timedelta, timezone
@@ -173,8 +174,11 @@ def duplicates(pairs: list[dict]) -> None:
     print()
     print(f"duplicate pairs: {len(same)} same fact, {len(different)} different   "
           f"lowest same {min(same):.3f}   highest different {max(different):.3f}")
+    for label, scores in (("same", same), ("different", different)):
+        q = statistics.quantiles(scores, n=4)
+        print(f"{label:>9}: min {min(scores):.3f}  q1 {q[0]:.3f}  median {q[1]:.3f}  q3 {q[2]:.3f}  max {max(scores):.3f}")
     print(f"{'threshold':>10} {'precision':>10} {'recall':>7}")
-    for t in sorted({round(0.78 + 0.02 * i, 2) for i in range(10)} | {current}):
+    for t in sorted({0.75, 0.78, 0.80, 0.82, 0.85, 0.88, 0.90} | {current}):
         p, r = duplicate_scores(scored, t)
         print(f"{t:>10.2f} {p:>10.3f} {r:>7.3f}" + ("   <- DUPLICATE_MIN_SIMILARITY" if t == current else ""))
 
