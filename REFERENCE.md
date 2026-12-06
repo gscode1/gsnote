@@ -220,6 +220,6 @@ Results on 2026-12-05:
 - `eval_set.json`, small: recall@5 0.94, MRR 0.85.
 - `eval_set_mixed.json`, small: recall@5 0.94, MRR 0.88.
 - `eval_set_agent.json`, large: recall@5 0.96, MRR 0.90.
-  - The gate never empties a no-answer query (0/7) at the default 0.45 floor. A floor of 0.55 empties 3/7 without losing recall, and a gap of 0.1 instead of 0.2 doubles the precision of returned results (0.38 to 0.71). `RRF_K` makes no difference.
+  - The gate never empties a no-answer query (0/7) at the default 0.45 floor. A floor of 0.55 empties 3/7 without losing recall, and a gap of 0.1 instead of 0.2 raises the precision of returned results from 0.38 to 0.71. `RRF_K` makes no difference.
   - Duplicate pairs: the lowest same-fact pair scores 0.81 and the highest different pair 0.79. The 0.80 threshold flags all 10 same-fact pairs with no false alarms (0.85 would miss 2); the margin is only 0.02 on each side, so recheck it on a larger set.
   - Hybrid precision@5 is 0.17 against 0.18 for vector-only, so the agent set opts out of the check that hybrid is never worse: on two queries with two expected memories, keyword fusion pushed one of them out of the top 5.
