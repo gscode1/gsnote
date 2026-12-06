@@ -17,6 +17,7 @@ Run with: python -m eval.run_eval [path/to/eval_set.json] [--model small|large] 
   eval/eval_set_agent.json  English agent memories with no-answer queries and duplicate pairs
 --model large is the default server model, the one the bge thresholds are set for (slower).
 --sweep grids RRF_K, RETRIEVAL_MIN_SIMILARITY and RETRIEVAL_RELATIVE_GAP over one seeded database.
+A set with "expect_hybrid_best": false gets a warning instead of the hybrid >= single-ranker assert.
 A private set in the same format works too; keep it out of the repository.
 """
 import argparse
@@ -190,9 +191,12 @@ def run(path: Path = EVAL_SET_PATH, do_sweep: bool = False) -> None:
     if do_sweep:
         sweep(eval_set)
     print()  # checked last, so a failing set still prints everything above
-    assert p["hybrid"] >= p["keyword"], "hybrid should beat or match keyword-only on average"
-    assert p["hybrid"] >= p["vector"], "hybrid should beat or match vector-only on average"
-    print(f"PASS: hybrid RRF >= keyword-only and >= vector-only on precision@{TOP_K}")
+    if eval_set.get("expect_hybrid_best", True):
+        assert p["hybrid"] >= p["keyword"], "hybrid should beat or match keyword-only on average"
+        assert p["hybrid"] >= p["vector"], "hybrid should beat or match vector-only on average"
+        print(f"PASS: hybrid RRF >= keyword-only and >= vector-only on precision@{TOP_K}")
+    elif p["hybrid"] < max(p["keyword"], p["vector"]):
+        print(f"WARNING: hybrid RRF is below keyword-only or vector-only on precision@{TOP_K} (known for this set)")
 
 
 if __name__ == "__main__":

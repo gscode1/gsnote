@@ -15,6 +15,7 @@ def test_eval_set_is_well_formed(path):
     ids = [n["id"] for n in data["notes"]]
     assert len(ids) == len(set(ids)), "duplicate note ids"
     assert all(n["content"].strip() and n["category"] for n in data["notes"])
+    assert isinstance(data.get("expect_hybrid_best", True), bool)
     for q in data["queries"]:
         assert q["query"].strip()
         assert set(q["expected_ids"]) <= set(ids), f"unknown expected id in {q['query']!r}"

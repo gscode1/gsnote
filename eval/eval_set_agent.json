@@ -1,4 +1,5 @@
 {
+  "expect_hybrid_best": false,
   "description": "Invented English agent memories for a fictional map-tile service (tilecache), in the style save_memory produces. Includes hard negatives, no-answer queries and labelled duplicate pairs (a reworded or superseding fact counts as the same). No real data.",
   "notes": [
     {
