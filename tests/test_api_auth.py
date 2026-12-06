@@ -36,6 +36,19 @@ def test_missing_and_wrong_token_rejected(client, monkeypatch):
     assert client.get("/spaces").status_code == 401
 
 
+def test_non_ascii_token_rejected_not_crashed(client, monkeypatch):
+    monkeypatch.setenv("API_TOKEN", "s3cret")
+    get_settings.cache_clear()
+    headers = {"Authorization": "Bearer \u00e9".encode("latin-1")}
+    assert client.get("/spaces", headers=headers).status_code == 401
+    assert client.post("/mcp", headers=headers, json={}).status_code == 401
+
+
+def test_api_schema_routes_not_served(client):
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404
+
+
 def test_correct_token_allowed(client, monkeypatch):
     monkeypatch.setenv("API_TOKEN", "s3cret")
     get_settings.cache_clear()
