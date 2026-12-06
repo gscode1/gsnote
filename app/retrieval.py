@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from app import stats
 from app.capture import normalize_category
 from app.config import get_settings
-from app.db import get_conn, require_vectors_ready
+from app.db import reading, require_vectors_ready
 from app.embeddings import BGE_MIN_SIMILARITY, embed_query, is_bge_v15_en, is_e5
 from app.spaces import normalize_space
 
@@ -246,21 +246,21 @@ def similar_notes(note_id: str, space: str, limit: int = 3) -> list[dict]:
     threshold = _duplicate_min_similarity(get_settings())
     if threshold <= 0:
         return []
-    conn = get_conn()
-    row = conn.execute("SELECT vec_to_json(embedding) AS v FROM note_vectors WHERE note_id = ?",
-                       (note_id,)).fetchone()
-    if row is None:
-        return []
-    vector = json.loads(row["v"])
-    ids = [i for i in _vector_candidates(conn, "", limit + 1, Filters(spaces=(space,)), vector=vector)
-           if i != note_id]
-    sims = _similarities(conn, ids, vector)
-    close = sorted((i for i in ids if sims.get(i, 0.0) >= threshold), key=lambda i: -sims[i])[:limit]
-    if not close:
-        return []
-    placeholders = ",".join("?" for _ in close)
-    notes = {r["id"]: dict(r) for r in conn.execute(
-        f"SELECT id, content, created_at FROM notes WHERE id IN ({placeholders})", close)}
+    with reading() as conn:
+        row = conn.execute("SELECT vec_to_json(embedding) AS v FROM note_vectors WHERE note_id = ?",
+                           (note_id,)).fetchone()
+        if row is None:
+            return []
+        vector = json.loads(row["v"])
+        ids = [i for i in _vector_candidates(conn, "", limit + 1, Filters(spaces=(space,)), vector=vector)
+               if i != note_id]
+        sims = _similarities(conn, ids, vector)
+        close = sorted((i for i in ids if sims.get(i, 0.0) >= threshold), key=lambda i: -sims[i])[:limit]
+        if not close:
+            return []
+        placeholders = ",".join("?" for _ in close)
+        notes = {r["id"]: dict(r) for r in conn.execute(
+            f"SELECT id, content, created_at FROM notes WHERE id IN ({placeholders})", close)}
     return [notes[i] for i in close if i in notes]
 
 
@@ -325,20 +325,26 @@ def _search(query, space, category, since, until, top_k, gate) -> list[dict]:
     filters = build_filters(space, category, since, until)
     settings = get_settings()
     top_k = top_k or settings.retrieval_top_k
-    conn = get_conn()
     filter_sql, filter_params = filters.sql()
 
     if not (query and query.strip()):
-        rows = conn.execute(
-            f"SELECT * FROM notes WHERE 1=1{filter_sql}"
-            f" ORDER BY {_CREATED.format(col='')} DESC, created_at DESC LIMIT ?",
-            [*filter_params, top_k],
-        ).fetchall()
+        with reading() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM notes WHERE 1=1{filter_sql}"
+                f" ORDER BY {_CREATED.format(col='')} DESC, created_at DESC LIMIT ?",
+                [*filter_params, top_k],
+            ).fetchall()
         return [{**dict(r), "score": None, "similarity": None} for r in rows]
 
     require_vectors_ready()
+    vector = embed_query(query)  # outside reading(): an API embedding can be slow
+    with reading() as conn:
+        return _ranked(conn, query, filters, vector, top_k, gate, settings)
+
+
+def _ranked(conn, query, filters, vector, top_k, gate, settings) -> list[dict]:
+    filter_sql, filter_params = filters.sql()
     n = settings.retrieval_candidate_n
-    vector = embed_query(query)
     fused = _rrf_fuse(
         [_vector_candidates(conn, query, n, filters, vector), _keyword_candidates(conn, query, n, filters)],
         settings.rrf_k,

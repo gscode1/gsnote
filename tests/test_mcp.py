@@ -189,7 +189,7 @@ def test_mcp_protocol_list_save_search(server_url):
 
     note_id = asyncio.run(run())
     assert get_conn().execute("SELECT source FROM notes WHERE id = ?", (note_id,)).fetchone()["source"] == "mcp"
-    assert len(capture.get_conn().execute("SELECT 1 FROM notes").fetchall()) == 1
+    assert len(get_conn().execute("SELECT 1 FROM notes").fetchall()) == 1
 
 
 def test_mcp_protocol_guidance_titles_annotations(server_url):

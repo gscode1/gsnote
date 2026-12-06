@@ -4,7 +4,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 
-from app.db import cursor, get_conn, require_vectors_ready
+from app.db import cursor, reading, require_vectors_ready
 from app.embeddings import embed_document
 from app.spaces import DEFAULT_SPACE, normalize_space
 
@@ -103,7 +103,9 @@ def import_notes(payload: dict) -> dict:
         if not content or not note_id or raw.get("deleted_at"):  # v1 soft-deleted notes
             skipped += 1
             continue
-        if get_conn().execute("SELECT 1 FROM notes WHERE id = ?", (note_id,)).fetchone():
+        with reading() as conn:
+            exists = conn.execute("SELECT 1 FROM notes WHERE id = ?", (note_id,)).fetchone()
+        if exists:
             skipped += 1
             continue
         try:
