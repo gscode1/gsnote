@@ -153,7 +153,7 @@ Environment variables (or `.env`); full list in [`.env.example`](.env.example). 
 | `RETRIEVAL_GATE` | `true` | Relevance gate for query searches: return only plausibly relevant notes (at most the limit, possibly none). `false` always returns the top results. A search can skip the gate per call with `broad=true` (MCP `search_notes`, `GET /search`, CLI `--broad`). Listing without a query is never gated |
 | `RETRIEVAL_MIN_SIMILARITY` | auto | Gate: drop notes below this cosine similarity to the query. Auto: `0.45` for `BAAI/bge-*-en-v1.5`, off for other models (their score scales differ, so set it yourself). `0` = off. Higher is stricter |
 | `RETRIEVAL_RELATIVE_GAP` | `0.2` | Gate: drop notes whose similarity is more than this below the best match. `0` = off. Lower is stricter (`0.1` is a good tighter setting for mostly-English notes). The scale depends on the model: `intfloat/multilingual-e5-large` scores cluster between about 0.75 and 0.9, so `0.2` never filters anything there; use about `0.03` |
-| `DUPLICATE_MIN_SIMILARITY` | auto | Agent profile: `save_memory` also returns up to 3 existing memories in the same space at least this similar to the new one (`similar`: id, date, content cut to 160 characters), so the agent can delete a duplicate or superseded one. Auto: `0.85` for `BAAI/bge-*-en-v1.5`, `0.92` for `intfloat/*e5*`, off for other models. `0` = off |
+| `DUPLICATE_MIN_SIMILARITY` | auto | Agent profile: `save_memory` also returns up to 3 existing memories in the same space at least this similar to the new one (`similar`: id, date, content cut to 160 characters), so the agent can delete a duplicate or superseded one. Auto: `0.80` for `BAAI/bge-*-en-v1.5`, `0.92` for `intfloat/*e5*`, off for other models. `0` = off |
 | `RRF_K` | `60` | RRF constant |
 | `STATS_ENABLED` | `true` | Log search metadata for `gsnote stats` (see [Stats](#stats)). `false` logs nothing; `/stats` still reports the note inventory |
 | `LITESTREAM_ENABLED`, `S3_*` | off | Optional backup, see [Backup](#backup-optional) |
@@ -221,5 +221,5 @@ Results on 2026-12-05:
 - `eval_set_mixed.json`, small: recall@5 0.94, MRR 0.88.
 - `eval_set_agent.json`, large: recall@5 0.96, MRR 0.90.
   - The gate never empties a no-answer query (0/7) at the default 0.45 floor. A floor of 0.55 empties 3/7 without losing recall, and a gap of 0.1 instead of 0.2 doubles the precision of returned results (0.38 to 0.71). `RRF_K` makes no difference.
-  - Duplicate pairs: the lowest same-fact pair scores 0.81 and the highest different pair 0.79. The 0.85 threshold flags 8 of 10 same-fact pairs with no false alarms.
+  - Duplicate pairs: the lowest same-fact pair scores 0.81 and the highest different pair 0.79. The 0.80 threshold flags all 10 same-fact pairs with no false alarms (0.85 would miss 2); the margin is only 0.02 on each side, so recheck it on a larger set.
   - Hybrid precision@5 is 0.17 against 0.18 for vector-only, so the agent set opts out of the check that hybrid is never worse: on two queries with two expected memories, keyword fusion pushed one of them out of the top 5.

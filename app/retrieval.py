@@ -225,14 +225,14 @@ def _duplicate_min_similarity(settings) -> float:
     """Document-to-document cosine above which two notes likely state the same fact.
 
     On the 20 labelled pairs in eval/eval_set_agent.json, bge-large-en scores reworded and
-    superseding facts from 0.81 and related but different facts up to 0.79, so 0.85 flags most
-    duplicates with no false alarms. multilingual-e5-large was checked on a few pairs only (~0.95
+    superseding facts from 0.81 and related but different facts up to 0.79, so 0.80 flags every
+    duplicate with no false alarms (a narrow margin: 0.02 on each side). multilingual-e5-large was checked on a few pairs only (~0.95
     vs below ~0.87). Unknown models get no default.
     """
     if settings.duplicate_min_similarity is not None:
         return settings.duplicate_min_similarity
     if is_bge_v15_en(settings.embedding_model):
-        return 0.85
+        return 0.80
     return 0.92 if is_e5(settings.embedding_model) else 0.0
 
 
