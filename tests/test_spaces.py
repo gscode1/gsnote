@@ -76,3 +76,35 @@ def test_search_across_all_spaces_when_none():
     all_hits = [n["content"] for n in search("plan", space=None)]
     assert any("budget" in c for c in all_hits)
     assert any("hiking" in c for c in all_hits)
+
+
+def test_delete_space_removes_all_tables_and_leaves_others():
+    from app import capture
+    from app.db import get_conn
+    from app.spaces import delete_space
+
+    a = [capture.capture_note(f"old project fact {i} about widgets", space="old")["id"] for i in range(2)]
+    keep = capture.capture_note("other project fact about gadgets", space="keep")["id"]
+
+    assert delete_space("old") == 2
+    conn = get_conn()
+    for table, col in (("notes", "id"), ("notes_fts", "note_id"), ("note_vectors", "note_id")):
+        assert conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN (?, ?)", a).fetchone()[0] == 0
+        assert conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} = ?", (keep,)).fetchone()[0] == 1
+    assert delete_space("old") == 0
+
+
+def test_delete_space_endpoint(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import capture
+    from app.config import get_settings
+    from app.main import app
+
+    monkeypatch.setenv("API_TOKEN", "s3cret")
+    get_settings.cache_clear()
+    capture.capture_note("some note to drop", space="old")
+    auth = {"Authorization": "Bearer s3cret"}
+    with TestClient(app) as c:
+        assert c.delete("/spaces/old", headers=auth).json() == {"space": "old", "deleted": 1}
+        assert c.delete("/spaces/old", headers=auth).status_code == 404

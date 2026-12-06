@@ -16,7 +16,7 @@ from app.config import get_settings
 from app.db import EmbeddingConfigMismatch, cursor, get_conn, run_migrations
 from app.mcp_server import new_session_manager
 from app.retrieval import search
-from app.spaces import list_spaces, normalize_space
+from app.spaces import delete_space, list_spaces, normalize_space
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -139,6 +139,18 @@ def search_post_endpoint(req: SearchRequest):
 @app.get("/spaces", dependencies=[Depends(require_api_token)])
 def spaces_endpoint():
     return list_spaces()
+
+
+@app.delete("/spaces/{space}", dependencies=[Depends(require_api_token)])
+def delete_space_endpoint(space: str):
+    try:
+        name = normalize_space(space)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    count = delete_space(name)
+    if not count:
+        raise HTTPException(status_code=404, detail=f"No notes in space {name!r}")
+    return {"space": name, "deleted": count}
 
 
 @app.get("/stats", dependencies=[Depends(require_api_token)])
