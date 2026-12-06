@@ -1,0 +1,9 @@
+# Git tracks only the files listed here; the rest of this folder stays on this machine.
+# To commit memory too, add the lines: !MEMORY.md  !memory/  !memory/**
+# To keep everything private, make `*` the only line.
+*
+!.gitignore
+!pp.json
+!AGENTS.md
+!.pi/
+!.pi/settings.json
