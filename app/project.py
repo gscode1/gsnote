@@ -50,10 +50,14 @@ def worktree_state(cwd: str | os.PathLike = ".") -> str | None:
     outside a repository. Equal fingerprints mean no file was edited in between."""
     digest = hashlib.sha1()
     outputs = []
-    for args in (("status", "--porcelain", "-z", "-uall"), ("diff",), ("diff", "--cached")):
+    # The user's external diff tool or textconv drivers would run (slowly) on every hook.
+    diff = ("diff", "--no-ext-diff", "--no-textconv")
+    for args in (("status", "--porcelain", "-z", "-uall"), diff, (*diff, "--cached")):
         try:
-            # Bytes: a diff need not be valid UTF-8.
-            out = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, timeout=5)
+            # Bytes: a diff need not be valid UTF-8. No optional locks: a background index refresh
+            # would hold index.lock and fail the user's own git command running at the same time.
+            out = subprocess.run(["git", "--no-optional-locks", "-C", str(cwd), *args],
+                                 capture_output=True, timeout=5)
         except (OSError, subprocess.TimeoutExpired):
             return None
         if out.returncode != 0:
