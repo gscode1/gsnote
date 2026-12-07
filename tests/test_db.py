@@ -41,3 +41,13 @@ def test_legacy_guard_fires_on_startup(monkeypatch):
     with pytest.raises(RuntimeError, match="v0-bot"):
         with TestClient(app):
             pass
+
+
+@pytest.mark.parametrize("error", [KeyboardInterrupt, SystemExit])
+def test_cursor_rolls_back_on_interrupt(error):
+    with pytest.raises(error):
+        with db.cursor() as cur:
+            cur.execute("INSERT INTO meta (key, value) VALUES ('half', 'done')")
+            raise error
+    assert not db.get_conn().in_transaction
+    assert db.get_conn().execute("SELECT 1 FROM meta WHERE key = 'half'").fetchone() is None

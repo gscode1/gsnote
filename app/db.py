@@ -63,7 +63,7 @@ def cursor():
         try:
             yield cur
             conn.commit()
-        except Exception:
+        except BaseException:  # an interrupted write must not be committed by the next one
             conn.rollback()
             raise
         finally:
