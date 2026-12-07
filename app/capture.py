@@ -123,9 +123,12 @@ def import_notes(payload: dict) -> dict:
         with cursor() as cur:
             cur.execute(
                 "INSERT INTO notes (id, content, category, source, space, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
                 (note_id, content, category, raw.get("source") or "user", space, created_at, updated_at),
             )
+            if not cur.rowcount:  # a concurrent import got here after the check above
+                skipped += 1
+                continue
             cur.execute("INSERT INTO notes_fts (note_id, content) VALUES (?, ?)", (note_id, content))
             cur.execute(
                 "INSERT INTO note_vectors (note_id, embedding) VALUES (?, ?)",

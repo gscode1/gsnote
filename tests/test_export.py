@@ -112,5 +112,22 @@ def test_import_rejects_unknown_version_or_shape(client, payload):
         capture.import_notes(payload)
 
 
+def test_import_skips_id_inserted_after_the_exists_check(monkeypatch):
+    payload = {"version": 2, "notes": [{"id": "n1", "content": "hello"}]}
+    competing = []
+
+    def embed(content):
+        # Embedding sits between the check and the insert: run the other import there.
+        monkeypatch.setattr(capture, "embed_document", lambda _: [0.1] * 384)
+        competing.append(capture.import_notes(payload))
+        return [0.1] * 384
+
+    monkeypatch.setattr(capture, "embed_document", embed)
+    assert capture.import_notes(payload) == {"imported": 0, "skipped": 1}
+    assert competing == [{"imported": 1, "skipped": 0}]
+    for table in ("notes", "notes_fts", "note_vectors"):
+        assert get_conn().execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 1
+
+
 def test_import_requires_token(client):
     assert client.post("/import", json={"version": 2, "notes": []}).status_code == 401
