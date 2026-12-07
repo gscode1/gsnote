@@ -25,6 +25,7 @@ server = [
 dev = [
     "gsnote[server]",
     "pytest>=8.3",
+    "ruff~=0.17.6",  # CI installs with pip, unlocked: stay on one minor
 ]
 
 [project.scripts]
@@ -37,3 +38,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+[tool.ruff.lint]
+# Errors only (ruff's classic default), not style: newer ruff enables more rules by default.
+select = ["E4", "E7", "E9", "F"]

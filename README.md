@@ -115,6 +115,7 @@ Security model and reporting: [SECURITY.md](SECURITY.md).
 ```bash
 uv sync --extra dev
 uv run pytest
+uv run ruff check .
 ```
 
 Without Docker: `uv run gsnote serve` (see [Quick start](#quick-start)). See [CONTRIBUTING.md](CONTRIBUTING.md).
