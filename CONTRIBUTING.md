@@ -5,6 +5,7 @@ Small, focused PRs are easiest to review. Run the tests before opening one:
 ```bash
 uv sync --extra dev
 uv run pytest    # CI runs the same suite
+uv run ruff check .
 ```
 
 - Keep it simple. The core path (capture, embed, search) makes no LLM calls and uses no third-party services; please keep it that way.

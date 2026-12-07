@@ -16,6 +16,7 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      # pip equivalent of README "Develop" (uv sync --extra dev && uv run pytest)
+      # pip equivalent of README "Develop" (uv sync --extra dev, uv run pytest, uv run ruff check .)
       - run: pip install -e ".[dev]"
+      - run: ruff check .
       - run: pytest
