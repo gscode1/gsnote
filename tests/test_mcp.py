@@ -14,7 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared._httpx_utils import create_mcp_http_client
 
-from app import capture, mcp_server
+from app import mcp_server
 from app.config import get_settings
 from app.db import get_conn
 from app.main import app
