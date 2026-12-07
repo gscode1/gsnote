@@ -51,3 +51,19 @@ def test_cursor_rolls_back_on_interrupt(error):
             raise error
     assert not db.get_conn().in_transaction
     assert db.get_conn().execute("SELECT 1 FROM meta WHERE key = 'half'").fetchone() is None
+
+
+def test_get_conn_does_not_connect_if_another_thread_did_first(monkeypatch):
+    winner = db.get_conn()
+
+    class LockTakenAfterTheOtherThread:
+        def __enter__(self):
+            db._conn = winner
+
+        def __exit__(self, *exc):
+            pass
+
+    monkeypatch.setattr(db, "_conn", None)
+    monkeypatch.setattr(db, "_lock", LockTakenAfterTheOtherThread())
+    monkeypatch.setattr(db, "_connect", lambda path: pytest.fail("opened a second connection"))
+    assert db.get_conn() is winner

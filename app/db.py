@@ -31,21 +31,20 @@ def _connect(db_path: str) -> sqlite3.Connection:
     return conn
 
 
+# One connection is shared by all threads, so a commit/rollback in one thread would end another
+# thread's half-done transaction, and two threads running the same SQL share one cached prepared
+# statement (wrong rows, misbound parameters). Hold this for every use: cursor() or reading().
+_lock = threading.RLock()
 _conn: sqlite3.Connection | None = None
 
 
 def get_conn() -> sqlite3.Connection:
     global _conn
-    if _conn is None:
-        settings = get_settings()
-        _conn = _connect(settings.db_path)
+    if _conn is None:  # checked outside the lock so /health never waits behind a query
+        with _lock:
+            if _conn is None:
+                _conn = _connect(get_settings().db_path)
     return _conn
-
-
-# One connection is shared by all threads, so a commit/rollback in one thread would end another
-# thread's half-done transaction, and two threads running the same SQL share one cached prepared
-# statement (wrong rows, misbound parameters). Hold this for every use: cursor() or reading().
-_lock = threading.RLock()
 
 
 @contextmanager
