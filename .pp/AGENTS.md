@@ -13,4 +13,4 @@ The code is in the repo that contains this folder. Its own AGENTS.md (if any) is
 ## Rules
 
 - Merging a PR needs the operator's OK.
-- Threads: use only the claude agent, model sonnet 5.5, thinking medium, unless the operator says otherwise.
+- Threads: use only the claude agent, model `claude-sonnet-5-5`, thinking medium, unless the operator says otherwise. This covers long-running tasks too, not just small ones.
