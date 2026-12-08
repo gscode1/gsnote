@@ -38,7 +38,7 @@ Without Docker, as a plain program (needs [uv](https://docs.astral.sh/uv/)):
 ```bash
 uv tool install 'gsnote[server] @ git+https://github.com/gscode1/gsnote'
 mkdir -p ~/.config/gsnote
-echo GSNOTE_AGENT_TOKEN=$(openssl rand -hex 32) >> ~/.config/gsnote/agent.env && chmod 600 ~/.config/gsnote/agent.env
+printf 'GSNOTE_AGENT_URL=http://localhost:8001\nGSNOTE_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" >> ~/.config/gsnote/agent.env && chmod 600 ~/.config/gsnote/agent.env
 gsnote serve --profile agent    # agent memory on 127.0.0.1:8001
 ```
 
@@ -50,10 +50,11 @@ Run it once where every machine can reach it (a home server, a VPS, a Tailscale 
 
 ## Connect Claude Code
 
-Agent memory, via the plugin. It bundles the MCP server and the three hooks.
+Agent memory, via the plugin. It bundles the MCP server and the four hooks.
 
 ```bash
 uv tool install git+https://github.com/gscode1/gsnote     # the gsnote CLI
+# Docker setup only; with gsnote serve, agent.env already holds the URL and token
 mkdir -p ~/.config/gsnote && cat > ~/.config/gsnote/agent.env <<EOF
 GSNOTE_AGENT_URL=http://localhost:8001
 GSNOTE_AGENT_TOKEN=<your MEMORY_API_TOKEN>

@@ -271,3 +271,16 @@ def test_reindex_cli_main_end_to_end(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "Embedding 3/3" in out and "Reindexed 3 notes" in out
     assert db.declared_vector_dim(db.get_conn()) == 32
+
+
+def test_reindex_refuses_a_missing_database(monkeypatch, tmp_path, capsys):
+    missing = tmp_path / "typo.db"
+    monkeypatch.setenv("DB_PATH", str(missing))
+    get_settings.cache_clear()
+    try:
+        assert reindex.main([]) == 1
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+    assert "database not found" in capsys.readouterr().err
+    assert not missing.exists()

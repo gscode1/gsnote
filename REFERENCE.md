@@ -80,8 +80,10 @@ For an instance run with `GSNOTE_PROFILE=agent`, `gsnote hook <event>` gives cod
 ```bash
 GSNOTE_AGENT_URL=https://memory.example.com
 GSNOTE_AGENT_TOKEN=<token>
-# GSNOTE_AGENT_MCP_NAME=memory   # the name you connect the MCP server under
-# GSNOTE_AGENT_PROMPT_MIN_SIMILARITY=0.6   # user-prompt-submit hook, see below
+# The name you connect the MCP server under (no comment after a value: it would be read as part of it)
+# GSNOTE_AGENT_MCP_NAME=memory
+# user-prompt-submit hook, see below
+# GSNOTE_AGENT_PROMPT_MIN_SIMILARITY=0.6
 ```
 
 | Hook | What it does |
@@ -148,11 +150,11 @@ Environment variables (or `.env`); full list in [`.env.example`](.env.example). 
 | `EMBEDDING_PROVIDER` | `local` | `local` (in-process) or `api` (OpenAI-compatible `/embeddings` endpoint) |
 | `EMBEDDING_MODEL` | `BAAI/bge-large-en-v1.5` | Model name. For Polish or other non-English notes use a multilingual model: `intfloat/multilingual-e5-large` (`EMBEDDING_DIM=1024`, prefixes are automatic; set `RETRIEVAL_RELATIVE_GAP=0.03`, its scores are bunched together). Alternatives: `jinaai/jina-embeddings-v3` (1024; CC-BY-NC license, large, slow) and `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` (768; fast, short input limit). Changing the model on a populated database needs `python -m app.reindex` ([details](#changing-the-embedding-model)) |
 | `EMBEDDING_DIM` | `1024` | Must match the model. Changing it on a populated database needs `python -m app.reindex` ([details](#changing-the-embedding-model)) |
-| `EMBEDDING_WARMUP` | `true` | Load the local model in the background at startup, so the first request does not wait for the download. `GET /ready` returns 503 until it is loaded (with `false` it reports ready at once). Ignored for `EMBEDDING_PROVIDER=api` |
+| `EMBEDDING_WARMUP` | `true` | Load the local model in the background at startup, so the first request does not wait for the download. `GET /ready` returns 503 until it is loaded; a failed load is retried with backoff (with `false` it reports ready at once). Ignored for `EMBEDDING_PROVIDER=api` |
 | `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` | empty | For `EMBEDDING_PROVIDER=api` (key optional) |
 | `EMBEDDING_QUERY_PREFIX` | auto | Text prepended to search queries only (so changing it needs no re-embedding). Unset: `Represent this sentence for searching relevant passages: ` for `BAAI/bge-*-en-v1.5`, nothing for other models. `query: ` for `intfloat/*e5*`, nothing for other models. Set it empty to disable |
 | `EMBEDDING_DOCUMENT_PREFIX` | auto | Same, for stored notes only (never queries). Unset: `passage: ` for `intfloat/*e5*`, nothing for other models (bge and jina need none). Set it empty to disable. Changing it on a populated database needs `python -m app.reindex` ([details](#changing-the-embedding-model)) |
-| `RETRIEVAL_TOP_K` | `8` | Maximum number of results |
+| `RETRIEVAL_TOP_K` | `8` | Number of results when the HTTP API or CLI caller sets no limit. MCP search tools take `limit` (default 10) instead |
 | `RETRIEVAL_CANDIDATE_N` | `50` | Candidates per ranker before fusion |
 | `RETRIEVAL_GATE` | `true` | Relevance gate for query searches: return only plausibly relevant notes (at most the limit, possibly none). `false` always returns the top results. A search can skip the gate per call with `broad=true` (MCP `search_notes`, `GET /search`, CLI `--broad`). Listing without a query is never gated |
 | `RETRIEVAL_MIN_SIMILARITY` | auto | Gate: drop notes below this cosine similarity to the query. Auto: `0.45` for `BAAI/bge-*-en-v1.5`, off for other models (their score scales differ, so set it yourself). `0` = off. Higher is stricter |
@@ -166,10 +168,10 @@ Environment variables (or `.env`); full list in [`.env.example`](.env.example). 
 
 `gsnote stats [--days N] [--space S]` (`GET /stats`) shows what is stored and how well search is working, to help tune the relevance gate. Every search and `save_memory` call is logged as metadata only (time, caller, space, category, result count, best similarity, whether it had a query); the query text is not stored.
 
-- **Notes**: totals, notes added in the window (imports included), by category and source.
+- **Notes**: totals, notes added in the window (by creation date, so imported notes count only if they were created in the window), by category and source.
 - **Searches**: queries vs. listings (no query), by caller (`mcp` or `http`; the CLI and hooks both use HTTP). The rates below count queries only.
 - **empty**: the gate returned nothing. Can be correct for a question with no answer in the notes.
-- **weak**: results whose best similarity is within 0.05 of the gate floor (`RETRIEVAL_MIN_SIMILARITY`), i.e. barely passed. Not shown when the gate has no floor.
+- **weak**: results whose best similarity is within 0.05 of the gate floor (`RETRIEVAL_MIN_SIMILARITY`), i.e. barely passed. Broad searches are not counted. Not shown when the gate is off or has no floor.
 - **broad**: searches that skipped the gate.
 - **retries**: another query in the same space by the same caller within 2 minutes, often a sign the first one missed (but also counts follow-up questions).
 - **missed duplicates**: `save_memory` returned similar memories after a search in the same space within 10 minutes, so the search did not surface what already existed.

@@ -157,7 +157,7 @@ def test_compute_quality_metrics():
     log_search(1000, returned=0, sim=None)  # empty
     log_search(900, sim=0.47)  # weak
     log_search(800, sim=0.50)  # not weak: at the margin
-    log_search(700, broad=1)  # broad
+    log_search(700, broad=1, sim=0.40)  # broad: skipped the gate, so not weak
     log_search(600, has_query=0, returned=5, sim=None)  # listing: not a query
     r = stats.compute(30)
     s = r["searches"]
@@ -217,6 +217,14 @@ def test_compute_null_space_row_last_and_searched_space_without_notes():
     assert [s["space"] for s in r["spaces"]] == ["alpha", "zeta", None]
     assert (space_row(r, "alpha")["notes"], space_row(r, "zeta")["queries"]) == (0, 0)
     assert space_row(r, None)["notes"] is None and space_row(r, None)["added"] is None
+
+
+def test_weak_is_null_when_gate_is_off(monkeypatch):
+    monkeypatch.setenv("RETRIEVAL_GATE", "false")
+    get_settings.cache_clear()
+    log_search(100, sim=0.40)
+    r = stats.compute(30)
+    assert r["weak_floor"] is None and r["searches"]["weak"] is None
 
 
 def test_weak_is_null_when_floor_is_zero(monkeypatch):

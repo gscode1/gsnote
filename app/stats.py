@@ -80,7 +80,8 @@ def compute(days: int, space: str | None = None) -> dict:
 
     settings = get_settings()
     floor = _min_similarity(settings)
-    weak_below = floor + WEAK_MARGIN if floor > 0 else None
+    # Only gated searches can barely pass the gate.
+    weak_below = floor + WEAK_MARGIN if floor > 0 and settings.retrieval_gate else None
     since = _iso(_now() - timedelta(days=days))
     space_sql, space_params = (" AND space = ?", [space]) if space else ("", [])
 
@@ -121,8 +122,8 @@ def compute(days: int, space: str | None = None) -> dict:
         at = datetime.fromisoformat(r["at"])
         c["queries"] += 1
         c["empty"] += r["returned"] == 0
-        c["weak"] += (weak_below is not None and r["returned"] > 0 and r["top_similarity"] is not None
-                      and r["top_similarity"] < weak_below)
+        c["weak"] += (weak_below is not None and not r["broad"] and r["returned"] > 0
+                      and r["top_similarity"] is not None and r["top_similarity"] < weak_below)
         c["broad"] += r["broad"]
         prev = last_query.get((r["space"], r["caller"]))
         c["retries"] += prev is not None and (at - prev).total_seconds() <= RETRY_SECONDS

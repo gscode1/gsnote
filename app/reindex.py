@@ -134,11 +134,11 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = get_settings()
     print(f"Database: {settings.db_path}")
+    if not os.path.exists(settings.db_path):  # a typo in DB_PATH would reindex a new, empty DB
+        print(f"error: database not found: {settings.db_path}", file=sys.stderr)
+        return 1
     try:
         if args.dry_run:
-            if not os.path.exists(settings.db_path):
-                print(f"error: database not found: {settings.db_path}", file=sys.stderr)
-                return 1
             info = describe(db.get_conn())
             print(f"Recorded config: {_fmt(info['recorded'])}")
             print(f"Vector table dim: {info['vector_table_dim']}")
