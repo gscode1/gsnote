@@ -3,6 +3,7 @@ import logging
 import math
 import re
 import threading
+import time
 
 import httpx
 
@@ -75,12 +76,22 @@ def model_ready() -> bool:
     return settings.embedding_provider == "api" or not settings.embedding_warmup or _loaded_model is not None
 
 
+WARM_UP_MAX_DELAY = 300  # seconds between retries
+
+
 def warm_up() -> None:
-    """Load the local model; a failure is only logged, the first request retries the load."""
-    try:
-        _model()
-    except Exception:
-        logger.exception("Embedding model warm-up failed; it will load on the first request")
+    """Load the local model, retrying with backoff until it loads. /ready stays 503 until then,
+    and readiness gating means no request arrives to trigger the load, so one failed download
+    must not be the last attempt."""
+    delay = 5
+    while True:
+        try:
+            _model()
+            return
+        except Exception:
+            logger.exception("Embedding model warm-up failed; retrying in %ss", delay)
+        time.sleep(delay)
+        delay = min(delay * 2, WARM_UP_MAX_DELAY)
 
 
 def _embed_api(texts: list[str]) -> list[list[float]]:

@@ -277,13 +277,20 @@ def test_ready_without_local_model_for_api_provider(monkeypatch):
         assert c.get("/ready").json() == {"status": "ready"}
 
 
-def test_warm_up_failure_is_logged_not_raised(monkeypatch, caplog):
-    def boom():
-        raise RuntimeError("download failed")
+def test_warm_up_failure_is_logged_and_retried(monkeypatch, caplog):
+    attempts = []
 
-    monkeypatch.setattr(embeddings, "_model", boom)
+    def flaky():
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise RuntimeError("download failed")
+
+    sleeps = []
+    monkeypatch.setattr(embeddings, "_model", flaky)
+    monkeypatch.setattr(embeddings.time, "sleep", sleeps.append)
     embeddings.warm_up()
     assert "warm-up failed" in caplog.text
+    assert len(attempts) == 3 and sleeps == [5, 10]
 
 
 def test_lifespan_starts_warm_up_only_for_local_provider(monkeypatch):
