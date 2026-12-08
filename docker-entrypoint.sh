@@ -8,8 +8,10 @@ mkdir -p "$(dirname "$DB_PATH")"
 if [ "${LITESTREAM_ENABLED:-false}" = "true" ]; then
     if [ ! -f "$DB_PATH" ]; then
         echo "Litestream enabled, no local DB found — attempting restore from S3..."
-        litestream restore -if-replica-exists -config /etc/litestream.yml "$DB_PATH" || \
-            echo "No existing replica found; starting fresh."
+        # -if-replica-exists already succeeds when there is no backup. Any other failure (S3
+        # unreachable, bad credentials) must stop the container: starting empty would replicate
+        # an empty database over the backup.
+        litestream restore -if-replica-exists -config /etc/litestream.yml "$DB_PATH"
     fi
     echo "Starting with Litestream replication..."
     exec litestream replicate -config /etc/litestream.yml -exec "$*"
