@@ -285,6 +285,14 @@ def test_old_state_is_pruned(repo):
     assert not old.exists()
 
 
+def test_session_start_survives_a_state_file_pruned_in_parallel(repo, monkeypatch):
+    hooks.STATE_DIR.mkdir(parents=True)
+    # Another session deleted this file between our glob and stat.
+    monkeypatch.setattr(type(hooks.STATE_DIR), "glob", lambda self, pattern: [self / "gone.json"])
+    out = call("session-start", {"cwd": str(repo), "session_id": "s1"})
+    assert out["hookSpecificOutput"]["additionalContext"].startswith("Project memory space: o-r.")
+
+
 def test_fails_open_and_kill_switch(repo, monkeypatch):
     out = io.StringIO()
     assert hooks.run("stop", stdin=io.StringIO("not json"), stdout=out) == 0 and out.getvalue() == ""

@@ -244,5 +244,8 @@ def _update_state(payload: dict, **values) -> None:
 def _prune_state() -> None:
     cutoff = time.time() - STATE_TTL
     for path in STATE_DIR.glob("*.json"):
-        if path.stat().st_mtime < cutoff:
-            path.unlink(missing_ok=True)
+        try:  # a session starting in parallel may prune the same file
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
+        except OSError:
+            continue
