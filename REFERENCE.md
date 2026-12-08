@@ -169,7 +169,7 @@ Environment variables (or `.env`); full list in [`.env.example`](.env.example). 
 - **Notes**: totals, notes added in the window (imports included), by category and source.
 - **Searches**: queries vs. listings (no query), by caller (`mcp` or `http`; the CLI and hooks both use HTTP). The rates below count queries only.
 - **empty**: the gate returned nothing. Can be correct for a question with no answer in the notes.
-- **weak**: results whose best similarity is within 0.05 of the gate floor (`RETRIEVAL_MIN_SIMILARITY`), i.e. barely passed. Not shown when the gate has no floor.
+- **weak**: results whose best similarity is within 0.05 of the gate floor (`RETRIEVAL_MIN_SIMILARITY`), i.e. barely passed. Broad searches are not counted. Not shown when the gate is off or has no floor.
 - **broad**: searches that skipped the gate.
 - **retries**: another query in the same space by the same caller within 2 minutes, often a sign the first one missed (but also counts follow-up questions).
 - **missed duplicates**: `save_memory` returned similar memories after a search in the same space within 10 minutes, so the search did not surface what already existed.
