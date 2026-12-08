@@ -86,3 +86,10 @@ def test_missing_server_extra(monkeypatch, capsys):
 def test_no_token_flag(capsys):
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["serve", "--token", "x"])  # would be visible in ps for the server's lifetime
+
+
+def test_db_flag_expands_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("API_TOKEN", "t")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert cli.main(["serve", "--db=~/memory/agent.db"]) == 0  # no shell expansion after --db=
+    assert os.environ["DB_PATH"] == str(tmp_path / "memory" / "agent.db")

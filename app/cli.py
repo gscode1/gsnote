@@ -272,7 +272,7 @@ def cmd_serve(args) -> None:
     os.environ["GSNOTE_PROFILE"] = args.profile
     os.environ["API_TOKEN"] = token  # the server always reads API_TOKEN; an exported one may belong to the other profile
     if args.db:
-        os.environ["DB_PATH"] = args.db
+        os.environ["DB_PATH"] = str(Path(args.db).expanduser())  # the shell leaves ~ in --db=~/x
     os.environ.setdefault("DB_PATH", str(data_dir / f"{args.profile}.db"))
     # fastembed's default cache is a temp dir the OS may wipe
     os.environ.setdefault("FASTEMBED_CACHE_PATH", str(_xdg("XDG_CACHE_HOME", ".cache") / "fastembed"))
